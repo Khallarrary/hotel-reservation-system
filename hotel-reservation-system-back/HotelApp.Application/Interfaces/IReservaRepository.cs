@@ -17,6 +17,7 @@ namespace HotelApp.Application.Interfaces
         Task<int> ContarReservasAsync(ReservaConsultaDto consulta, int hotelId);
         Task<List<Reserva>> ListarReservasPaginadasAsync(ReservaConsultaDto consulta, int hotelId);
         Task<Reserva?> ObterPorChaveIdempotenciaAsync(Guid chaveIdempotencia, int hotelId);
-        
+        Task BloquearChaveIdempotenciaAsync(int hotelId, Guid chaveIdempotencia);
+
     }
 }

@@ -136,6 +136,11 @@ namespace HotelApp.Infrastructure
                 .FirstOrDefaultAsync(reserva => reserva.ChaveIdempotencia == chaveIdempotencia && reserva.HotelId == hotelId);
         }
 
+        public async Task BloquearChaveIdempotenciaAsync(int hotelId, Guid chaveIdempotencia)
+        {
+            await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({hotelId}, hashtext({chaveIdempotencia.ToString("D")}))");
+        }
+
     }
    
 }

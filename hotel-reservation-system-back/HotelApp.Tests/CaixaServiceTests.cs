@@ -344,6 +344,9 @@ public class CaixaServiceTests
     {
         private readonly Reserva? _reserva;
 
+        public Task BloquearChaveIdempotenciaAsync(int hotelId, Guid chaveIdempotencia) =>
+            Task.CompletedTask;
+
         public ReservaRepositoryFake(Reserva? reserva)
         {
             _reserva = reserva;
