@@ -20,9 +20,11 @@ public class ReservaService
     private readonly IRelogioHotel _relogioHotel;
     private readonly IHospedeRepository _hospedeRepo;
 
+    private readonly ICategoriaQuartoRepository _categoriaRepo;
 
 
-    public ReservaService(IReservaRepository repo, IQuartoRepository quartoRepo, IContaReservaRepository contaRepo, IHotelContexto hotelContexto, ITransacao transacao, IConsultaSaldoConta consultaSaldo, IRelogioHotel relogioHotel, IHotelRepository hotelRepo, IHospedeRepository hospedeRepo)
+
+    public ReservaService(IReservaRepository repo, IQuartoRepository quartoRepo, IContaReservaRepository contaRepo, IHotelContexto hotelContexto, ITransacao transacao, IConsultaSaldoConta consultaSaldo, IRelogioHotel relogioHotel, IHotelRepository hotelRepo, IHospedeRepository hospedeRepo, ICategoriaQuartoRepository categoriaRepo)
     {
         _repo = repo ?? throw new ArgumentNullException(nameof(repo));
         _quartoRepo = quartoRepo ?? throw new ArgumentNullException(nameof(quartoRepo));
@@ -33,6 +35,7 @@ public class ReservaService
         _relogioHotel = relogioHotel;
         _hotelRepositoy = hotelRepo;
         _hospedeRepo = hospedeRepo ?? throw new ArgumentNullException(nameof(hospedeRepo));
+        _categoriaRepo = categoriaRepo;
     }
 
 
@@ -205,6 +208,18 @@ public class ReservaService
                 quartoId);
 
             return;
+        }
+
+        var categoria = await _categoriaRepo.ObterPorIdAsync(quarto.CategoriaQuartoId, hotelId.Value);
+
+        if(categoria == null)
+        {
+            throw new ArgumentException("Categoria invalida.");
+        }
+
+        if (solicitacoesHospedes.Count > categoria.LimiteComercial)
+        {
+            throw new ArgumentException($"Quarto não comporta essa quantidade de hóspedes. Quantidade solicitada: {solicitacoesHospedes.Count}. Quantidade permitida: {categoria.LimiteComercial}");
         }
 
         var dataAtual = await ObterDataAtualHotel(hotelId.Value);
