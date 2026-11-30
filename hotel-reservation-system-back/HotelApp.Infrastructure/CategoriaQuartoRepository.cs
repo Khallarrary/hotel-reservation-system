@@ -47,5 +47,21 @@ namespace HotelApp.Infrastructure
             _context.CategoriaQuartos.Update(categoria);
             await _context.SaveChangesAsync();
         }
+
+        public Task<CategoriaQuarto?> ObterPorIdComBloqueioAsync(int idCategoria, int hotelId)
+        {
+            if (_context.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("O bloqueio da categoria exige uma transacao ativa.");
+
+            return _context.CategoriaQuartos
+                .FromSqlInterpolated($"""
+                    SELECT *
+                    FROM "CategoriaQuartos"
+                    WHERE "Id" = {idCategoria} AND "HotelId" = {hotelId}
+                    FOR SHARE
+                    """)
+                .AsNoTracking()
+                .SingleOrDefaultAsync();
+        }
     }
 }

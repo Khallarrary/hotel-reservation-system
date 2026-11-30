@@ -23,5 +23,7 @@ namespace HotelApp.Application.Interfaces
             int? categoriaIdIgnorada = null);
 
         Task AtualizarAsync(CategoriaQuarto categoria);
+
+        Task<CategoriaQuarto?> ObterPorIdComBloqueioAsync(int idCategoria, int hotelId);
     }
 }

@@ -85,7 +85,70 @@ public class ReservaServiceTests
             .WithMessage("*solicitada: 3*permitida: 2*");
         reservaRepo.ReservaAdicionada.Should().BeNull();
         contaRepo.QuantidadeAdicoes.Should().Be(0);
-        transacao.QuantidadeExecucoes.Should().Be(0);
+        transacao.QuantidadeExecucoes.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Deve_Validar_Lotacao_Da_Categoria_Do_Quarto_Relido_Com_Bloqueio()
+    {
+        const int hotelId = 1;
+        const int quartoId = 10;
+        const int novaCategoriaId = 5;
+        var reservaRepo = new ReservaRepositoryFake(25);
+        var contaRepo = new ContaReservaRepositoryFake();
+        var service = CriarServiceParaCriacao(
+            reservaRepo, contaRepo, new TransacaoFake(), hotelId, quartoId,
+            new HospedeRepositoryFake(
+                CriarHospede(1, hotelId),
+                CriarHospede(2, hotelId, documento: "98765432100")),
+            new CategoriaQuartoRepositoryFake(hotelId, (novaCategoriaId, 1)),
+            new QuartoRepositoryFake(
+                new Quarto("101", CategoriaQuartoId, hotelId),
+                quartoId,
+                new Quarto("101", novaCategoriaId, hotelId)));
+
+        Func<Task> acao = () => service.CriarReserva(
+            new DateTime(2030, 4, 2),
+            new DateTime(2030, 4, 3),
+            CriarHospedesSolicitados(2),
+            quartoId,
+            Guid.NewGuid());
+
+        await acao.Should().ThrowAsync<ArgumentException>()
+            .WithMessage("*solicitada: 2*permitida: 1*");
+        reservaRepo.ReservaAdicionada.Should().BeNull();
+        contaRepo.QuantidadeAdicoes.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Deve_Usar_Limite_Atual_Da_Categoria_Lida_Com_Bloqueio()
+    {
+        const int hotelId = 1;
+        const int quartoId = 10;
+        var reservaRepo = new ReservaRepositoryFake(25);
+        var contaRepo = new ContaReservaRepositoryFake();
+        var categoriaRepo = new CategoriaQuartoRepositoryFake(hotelId)
+        {
+            LimiteNaLeituraComBloqueio = 1
+        };
+        var service = CriarServiceParaCriacao(
+            reservaRepo, contaRepo, new TransacaoFake(), hotelId, quartoId,
+            new HospedeRepositoryFake(
+                CriarHospede(1, hotelId),
+                CriarHospede(2, hotelId, documento: "98765432100")),
+            categoriaRepo);
+
+        Func<Task> acao = () => service.CriarReserva(
+            new DateTime(2030, 4, 2),
+            new DateTime(2030, 4, 3),
+            CriarHospedesSolicitados(2),
+            quartoId,
+            Guid.NewGuid());
+
+        await acao.Should().ThrowAsync<ArgumentException>()
+            .WithMessage("*solicitada: 2*permitida: 1*");
+        reservaRepo.ReservaAdicionada.Should().BeNull();
+        contaRepo.QuantidadeAdicoes.Should().Be(0);
     }
 
     [Fact]
@@ -639,11 +702,12 @@ public class ReservaServiceTests
         int hotelId,
         int quartoId,
         HospedeRepositoryFake? hospedeRepo = null,
-        CategoriaQuartoRepositoryFake? categoriaRepo = null)
+        CategoriaQuartoRepositoryFake? categoriaRepo = null,
+        QuartoRepositoryFake? quartoRepo = null)
     {
         return new ReservaService(
             reservaRepo,
-            new QuartoRepositoryFake(new Quarto("101", CategoriaQuartoId, hotelId), quartoId),
+            quartoRepo ?? new QuartoRepositoryFake(new Quarto("101", CategoriaQuartoId, hotelId), quartoId),
             contaRepo,
             new HotelContextoFake(hotelId),
             transacao,
@@ -898,6 +962,9 @@ public class ReservaServiceTests
                     ? _reservaExistente
                     : null);
 
+        public Task BloquearChaveIdempotenciaAsync(int hotelId, Guid chaveIdempotencia) =>
+            Task.CompletedTask;
+
         public Task AtualizarReservaAsync(Reserva reserva)
         {
             ReservaAtualizada = reserva;
@@ -915,19 +982,27 @@ public class ReservaServiceTests
     private class QuartoRepositoryFake : IQuartoRepository
     {
         private readonly Quarto _quarto;
+        private readonly Quarto _quartoRelido;
 
-        public QuartoRepositoryFake(Quarto quarto, int quartoId)
+        public QuartoRepositoryFake(Quarto quarto, int quartoId, Quarto? quartoRelido = null)
         {
-            typeof(Quarto)
-                .GetProperty(nameof(Quarto.Id))!
-                .SetValue(quarto, quartoId);
-
             _quarto = quarto;
+            _quartoRelido = quartoRelido ?? quarto;
+
+            var propriedadeId = typeof(Quarto).GetProperty(nameof(Quarto.Id))!;
+            propriedadeId.SetValue(_quarto, quartoId);
+
+            if (quartoRelido is not null)
+                propriedadeId.SetValue(_quartoRelido, quartoId);
         }
 
         public Task<Quarto?> ObterPorIdAsync(int quartoId, int hotelId) =>
             Task.FromResult<Quarto?>(
                 _quarto.Id == quartoId && _quarto.HotelId == hotelId ? _quarto : null);
+
+        public Task<Quarto?> ObterPorIdComBloqueioAsync(int quartoId, int hotelId) =>
+            Task.FromResult<Quarto?>(
+                _quartoRelido.Id == quartoId && _quartoRelido.HotelId == hotelId ? _quartoRelido : null);
 
         public Task<List<Quarto>> ObterTodosAsync(int hotelId) =>
             Task.FromResult(new List<Quarto>());
@@ -952,20 +1027,41 @@ public class ReservaServiceTests
     private sealed class CategoriaQuartoRepositoryFake : ICategoriaQuartoRepository
     {
         private readonly CategoriaQuarto _categoria;
+        private readonly List<CategoriaQuarto> _categorias;
 
-        public CategoriaQuartoRepositoryFake(int hotelId)
+        public int? LimiteNaLeituraComBloqueio { get; init; }
+
+        public CategoriaQuartoRepositoryFake(int hotelId, params (int Id, int LimiteComercial)[] outrasCategorias)
         {
-            _categoria = new CategoriaQuarto(hotelId, "Luxo", null, capacidadeFisica: 3, limiteComercial: 2);
+            _categoria = CriarCategoria(hotelId, CategoriaQuartoId, 2);
+            _categorias = [
+                _categoria,
+                .. outrasCategorias.Select(item => CriarCategoria(hotelId, item.Id, item.LimiteComercial))
+            ];
+        }
+
+        private static CategoriaQuarto CriarCategoria(int hotelId, int categoriaId, int limiteComercial)
+        {
+            var categoria = new CategoriaQuarto(hotelId, "Luxo", null, capacidadeFisica: 3, limiteComercial);
             typeof(CategoriaQuarto).GetProperty(nameof(CategoriaQuarto.Id))!
-                .SetValue(_categoria, CategoriaQuartoId);
+                .SetValue(categoria, categoriaId);
+            return categoria;
         }
 
         public void AlterarLimiteComercial(int limiteComercial) =>
             _categoria.AtualizarDados(_categoria.Nome, _categoria.Descricao, _categoria.CapacidadeFisica, limiteComercial);
 
         public Task<CategoriaQuarto?> ObterPorIdAsync(int categoriaId, int hotelId) =>
-            Task.FromResult<CategoriaQuarto?>(
-                _categoria.Id == categoriaId && _categoria.HotelId == hotelId ? _categoria : null);
+            Task.FromResult(_categorias.SingleOrDefault(c => c.Id == categoriaId && c.HotelId == hotelId));
+
+        public async Task<CategoriaQuarto?> ObterPorIdComBloqueioAsync(int idCategoria, int hotelId)
+        {
+            var categoria = await ObterPorIdAsync(idCategoria, hotelId);
+            if (categoria is null || LimiteNaLeituraComBloqueio is not int limite)
+                return categoria;
+
+            return CriarCategoria(hotelId, idCategoria, limite);
+        }
 
         public Task AdicionarAsync(CategoriaQuarto categoria) => throw new NotSupportedException();
 
