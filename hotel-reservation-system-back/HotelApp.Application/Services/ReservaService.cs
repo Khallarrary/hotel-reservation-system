@@ -20,9 +20,11 @@ public class ReservaService
     private readonly IRelogioHotel _relogioHotel;
     private readonly IHospedeRepository _hospedeRepo;
 
+    private readonly ICategoriaQuartoRepository _categoriaRepo;
 
 
-    public ReservaService(IReservaRepository repo, IQuartoRepository quartoRepo, IContaReservaRepository contaRepo, IHotelContexto hotelContexto, ITransacao transacao, IConsultaSaldoConta consultaSaldo, IRelogioHotel relogioHotel, IHotelRepository hotelRepo, IHospedeRepository hospedeRepo)
+
+    public ReservaService(IReservaRepository repo, IQuartoRepository quartoRepo, IContaReservaRepository contaRepo, IHotelContexto hotelContexto, ITransacao transacao, IConsultaSaldoConta consultaSaldo, IRelogioHotel relogioHotel, IHotelRepository hotelRepo, IHospedeRepository hospedeRepo, ICategoriaQuartoRepository categoriaRepo)
     {
         _repo = repo ?? throw new ArgumentNullException(nameof(repo));
         _quartoRepo = quartoRepo ?? throw new ArgumentNullException(nameof(quartoRepo));
@@ -33,6 +35,7 @@ public class ReservaService
         _relogioHotel = relogioHotel;
         _hotelRepositoy = hotelRepo;
         _hospedeRepo = hospedeRepo ?? throw new ArgumentNullException(nameof(hospedeRepo));
+        _categoriaRepo = categoriaRepo;
     }
 
 
@@ -267,6 +270,42 @@ public class ReservaService
         {
             await _transacao.ExecutarAsync(async () =>
             {
+                await _repo.BloquearChaveIdempotenciaAsync(hotelId.Value, chaveIdempotencia);
+
+
+                var reservaComHospedes =
+                    await _repo.ObterPorChaveIdempotenciaAsync(
+                        chaveIdempotencia,
+                        hotelId.Value);
+
+                if (reservaComHospedes is not null)
+                {
+                    ValidarMesmaSolicitacao(
+                    reservaComHospedes,
+                    checkIn,
+                    checkOut,
+                    solicitacoesHospedes,
+                    quartoId);
+
+                    return;
+
+                }
+
+                var quartoAtual = await _quartoRepo.ObterPorIdComBloqueioAsync(quartoId, hotelId.Value)
+                    ?? throw new NotFoundException("Quarto não existe.");
+                var categoria = await _categoriaRepo.ObterPorIdComBloqueioAsync(quartoAtual.CategoriaQuartoId, hotelId.Value)
+                    ?? throw new NotFoundException("Categoria não existe."); 
+
+                if (categoria == null)
+                {
+                    throw new ArgumentException("Categoria invalida.");
+                }
+
+                if (solicitacoesHospedes.Count > categoria.LimiteComercial)
+                {
+                    throw new ArgumentException($"Quarto não comporta essa quantidade de hóspedes. Quantidade solicitada: {solicitacoesHospedes.Count}. Quantidade permitida: {categoria.LimiteComercial}");
+                }
+
                 await _repo.AdicionarReservaAsync(nova);
 
                 var conta = new ContaReserva(nova.Id);

@@ -8,6 +8,7 @@ namespace HotelApp.Application.Interfaces
     public interface IQuartoRepository
     {
         Task <Quarto?> ObterPorIdAsync(int quartoId, int hotelId);
+        Task<Quarto?> ObterPorIdComBloqueioAsync(int quartoId, int hotelId);
         Task<List<Quarto>> ObterTodosAsync(int hotelId);
         Task RemoverAsync(int quartoId, int hotelId);
         Task AdicionarAsync(Quarto quarto);

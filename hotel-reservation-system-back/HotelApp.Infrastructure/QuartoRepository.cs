@@ -22,6 +22,22 @@ namespace HotelApp.Infrastructure
 
         }
 
+        public Task<Quarto?> ObterPorIdComBloqueioAsync(int quartoId, int hotelId)
+        {
+            if (_context.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("O bloqueio do quarto exige uma transacao ativa.");
+
+            return _context.Quartos
+                .FromSqlInterpolated($"""
+                    SELECT *
+                    FROM "Quartos"
+                    WHERE "Id" = {quartoId} AND "HotelId" = {hotelId}
+                    FOR SHARE
+                    """)
+                .AsNoTracking()
+                .SingleOrDefaultAsync();
+        }
+
         public async Task<List<Quarto>> ObterTodosAsync(int hotelId)
         {
             return await _context.Quartos.Where(q => q.HotelId == hotelId).ToListAsync();

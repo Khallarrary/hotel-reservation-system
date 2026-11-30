@@ -261,6 +261,9 @@ public class QuartoServiceTests
         public Task<Quarto?> ObterPorIdAsync(int quartoId, int hotelId) =>
             Task.FromResult(_quartos.FirstOrDefault(q => q.Id == quartoId && q.HotelId == hotelId));
 
+        public Task<Quarto?> ObterPorIdComBloqueioAsync(int quartoId, int hotelId) =>
+            ObterPorIdAsync(quartoId, hotelId);
+
         public Task<Quarto?> ObterPorNumeroAsync(string numero, int hotelId) =>
             Task.FromResult(_quartos.FirstOrDefault(q => q.Numero == numero && q.HotelId == hotelId));
 
@@ -292,6 +295,9 @@ public class QuartoServiceTests
             Task.FromResult<CategoriaQuarto?>(
                 categoria.Id == categoriaId && categoria.HotelId == hotelId ? categoria : null);
 
+        public Task<CategoriaQuarto?> ObterPorIdComBloqueioAsync(int idCategoria, int hotelId) =>
+            ObterPorIdAsync(idCategoria, hotelId);
+
         public Task<List<CategoriaQuarto>> ObterTodasAsync(int hotelId) =>
             Task.FromResult<List<CategoriaQuarto>>(categoria.HotelId == hotelId ? [categoria] : []);
 
@@ -310,6 +316,9 @@ public class QuartoServiceTests
     private sealed class ReservaRepositoryFake : IReservaRepository
     {
         private readonly List<Reserva> _reservas;
+
+        public Task BloquearChaveIdempotenciaAsync(int hotelId, Guid chaveIdempotencia) =>
+            Task.CompletedTask;
 
         public ReservaRepositoryFake(List<Reserva> reservas)
         {

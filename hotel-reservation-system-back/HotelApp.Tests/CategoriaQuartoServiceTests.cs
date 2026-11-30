@@ -386,6 +386,9 @@ public class CategoriaQuartoServiceTests
                     categoria.HotelId == hotelId));
         }
 
+        public Task<CategoriaQuarto?> ObterPorIdComBloqueioAsync(int idCategoria, int hotelId) =>
+            ObterPorIdAsync(idCategoria, hotelId);
+
         public Task<List<CategoriaQuarto>> ObterTodasAsync(int hotelId)
         {
             ConsultasTodas++;
