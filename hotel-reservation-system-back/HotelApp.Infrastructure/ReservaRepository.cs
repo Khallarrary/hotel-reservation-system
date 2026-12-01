@@ -86,10 +86,13 @@ namespace HotelApp.Infrastructure
             var query = MontarQuery(consulta, hotelId);
 
             return await query
+                .AsNoTracking()
+                .Include(r => r.Hospedes.Where(v => v.Titular && v.HotelId == hotelId))
                 .OrderBy(r => r.Id)
                 .Skip((consulta.Pagina - 1) * consulta.TamanhoPagina)
-                .Take(consulta.TamanhoPagina)
+                .Take(consulta.TamanhoPagina)                
                 .ToListAsync();
+
         }
 
         private IQueryable<Reserva> MontarQuery(ReservaConsultaDto consulta, int hotelId)
@@ -100,7 +103,19 @@ namespace HotelApp.Infrastructure
 
             if (!string.IsNullOrWhiteSpace(consulta.NomeHospede))
             {
-                query = query.Where(r => r.NomeDoHospede.Contains(consulta.NomeHospede));
+                var nomesAtuais =
+                    from vinculo in _context.ReservaHospedes
+                    join hospede in _context.Hospedes
+                    on new { Id = vinculo.HospedeId, vinculo.HotelId }
+                    equals new { hospede.Id, hospede.HotelId }
+                    where vinculo.Titular && vinculo.HotelId == hotelId
+                    select new { vinculo.ReservaId, hospede.Nome };
+
+                query = query.Where(r => (nomesAtuais
+                    .Where(item => item.ReservaId == r.Id)
+                    .Select(item => item.Nome)
+                    .FirstOrDefault()
+                    ?? r.NomeDoHospede).Contains(consulta.NomeHospede));
             }
 
             if (consulta.ReservaId.HasValue)

@@ -570,6 +570,7 @@ public class ReservaServiceTests
 
         var resultado = await service.ObterReservaPorId(reservaId);
 
+        resultado.NomeDoHospede.Should().Be("Maria Titular");
         resultado.NumeroQuarto.Should().Be("101");
         resultado.Hospedes.Should().HaveCount(2);
         resultado.Hospedes[0].Titular.Should().BeTrue();
@@ -577,6 +578,38 @@ public class ReservaServiceTests
         resultado.Hospedes[0].Email.Should().Be("maria@email.com");
         resultado.Hospedes[0].Telefone.Should().Be("11999999999");
         resultado.Hospedes[1].Nome.Should().Be("Ana Acompanhante");
+    }
+
+    [Fact]
+    public async Task Deve_Listar_Nome_Atual_Do_Titular_E_Manter_Nome_Salvo_Sem_Vinculo()
+    {
+        const int hotelId = 1;
+        const int quartoId = 10;
+        var titular = CriarHospede(1, hotelId, "Maria Titular", "12345678909");
+        var reservaComTitular = CriarReserva(25, hotelId);
+        reservaComTitular.AdicionarHospede(titular, true);
+        var reservaSemTitular = CriarReserva(26, hotelId);
+        var reservaRepo = new ReservaRepositoryFake(27)
+        {
+            ReservasDaPagina = [reservaComTitular, reservaSemTitular]
+        };
+        var service = new ReservaService(
+            reservaRepo,
+            new QuartoRepositoryFake(new Quarto("101", CategoriaQuartoId, hotelId), quartoId),
+            new ContaReservaRepositoryFake(),
+            new HotelContextoFake(hotelId),
+            new TransacaoFake(),
+            new ConsultaSaldoContaFake(0m),
+            new RelogioHotelFake(DataAtual),
+            new HotelRepositoryFake(hotelId),
+            new HospedeRepositoryFake(titular),
+            new CategoriaQuartoRepositoryFake(hotelId));
+
+        var resultado = await service.ListarReservasPaginadas(new ReservaConsultaDto());
+
+        resultado.Itens.Should().SatisfyRespectively(
+            item => item.NomeDoHospede.Should().Be("Maria Titular"),
+            item => item.NomeDoHospede.Should().Be(reservaSemTitular.NomeDoHospede));
     }
 
     [Fact]
@@ -896,6 +929,7 @@ public class ReservaServiceTests
 
         public Reserva? ReservaAdicionada { get; private set; }
         public Reserva? ReservaAtualizada { get; private set; }
+        public List<Reserva> ReservasDaPagina { get; init; } = [];
         public bool SimularChaveIdempotenciaDuplicada { get; set; }
         public bool SimularConflitoPeriodo { get; set; }
         public bool RegistrarReservaAntesDoConflitoPeriodo { get; set; }
@@ -972,11 +1006,11 @@ public class ReservaServiceTests
         }
 
         public Task<int> ContarReservasAsync(ReservaConsultaDto consulta, int hotelId) =>
-            Task.FromResult(0);
+            Task.FromResult(ReservasDaPagina.Count);
 
         public Task<List<Reserva>> ListarReservasPaginadasAsync(
             ReservaConsultaDto consulta,
-            int hotelId) => Task.FromResult(new List<Reserva>());
+            int hotelId) => Task.FromResult(ReservasDaPagina);
     }
 
     private class QuartoRepositoryFake : IQuartoRepository
