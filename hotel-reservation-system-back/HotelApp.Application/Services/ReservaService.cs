@@ -91,14 +91,24 @@ public class ReservaService
             : await _hospedeRepo.ObterPorIdsAsync(hospedeIds, hotelId.Value);
 
         var hospedesPorId = hospedes.ToDictionary(hospede => hospede.Id);
+
         var quarto = await _quartoRepo.ObterPorIdAsync(reserva.QuartoId, hotelId.Value);
+
+        var vinculoTitular = reserva.Hospedes.FirstOrDefault(item => item.Titular);
+
+        var nomeDoTitular = reserva.NomeDoHospede;
+
+        if (vinculoTitular is not null && hospedesPorId.TryGetValue(vinculoTitular.HospedeId, out var hospedeTitular))
+        {
+            nomeDoTitular = hospedeTitular.Nome;
+        }
 
         return new ReservaDto
         {
             Id = reserva.Id,
             CheckIn = reserva.CheckIn,
             CheckOut = reserva.CheckOut,
-            NomeDoHospede = reserva.NomeDoHospede,
+            NomeDoHospede = nomeDoTitular,
             QuartoId = reserva.QuartoId,
             NumeroQuarto = quarto?.Numero ?? string.Empty,
             Status = reserva.Status.ToString(),
@@ -108,6 +118,7 @@ public class ReservaService
                 {
                     var hospede = hospedesPorId[item.HospedeId];
 
+                    
                     return new ReservaHospedeDto
                     {
                         Id = hospede.Id,
@@ -293,6 +304,7 @@ public class ReservaService
 
                 var quartoAtual = await _quartoRepo.ObterPorIdComBloqueioAsync(quartoId, hotelId.Value)
                     ?? throw new NotFoundException("Quarto não existe.");
+
                 var categoria = await _categoriaRepo.ObterPorIdComBloqueioAsync(quartoAtual.CategoriaQuartoId, hotelId.Value)
                     ?? throw new NotFoundException("Categoria não existe."); 
 
@@ -508,21 +520,43 @@ public class ReservaService
 
         var reservasPagina = await _repo.ListarReservasPaginadasAsync(consulta, hotelId.Value);
 
+        var titularIds = reservasPagina
+            .SelectMany(reserva => reserva.Hospedes)
+            .Where(vinculo => vinculo.Titular)
+            .Select(vinculo => vinculo.HospedeId)
+            .Distinct()
+            .ToList();
+
+        var titulares = titularIds.Count == 0
+            ? []
+            : await _hospedeRepo.ObterPorIdsAsync(titularIds, hotelId.Value);
+
+        var titularesPorId = titulares.ToDictionary(hospede => hospede.Id);
+
         var quartoIds = reservasPagina.Select(r => r.QuartoId).Distinct().ToList();
 
         var quartos = await _quartoRepo.ObterPorIdsAsync(quartoIds, hotelId.Value);
 
         var quartosPorId = quartos.ToDictionary(q => q.Id, q => q.Numero);
 
-        var itens = reservasPagina.Select(reserva => new ReservaDto
+        var itens = reservasPagina.Select(reserva =>
         {
-            Id = reserva.Id,
-            CheckIn = reserva.CheckIn,
-            CheckOut = reserva.CheckOut,
-            NomeDoHospede = reserva.NomeDoHospede,
-            QuartoId = reserva.QuartoId,
-            NumeroQuarto = quartosPorId.ContainsKey(reserva.QuartoId) ? quartosPorId[reserva.QuartoId] : "",
-            Status = reserva.Status.ToString(),
+            var vinculoTitular = reserva.Hospedes.FirstOrDefault(vinculo => vinculo.Titular);
+            var nomeDoTitular = vinculoTitular is not null &&
+                titularesPorId.TryGetValue(vinculoTitular.HospedeId, out var titular)
+                    ? titular.Nome
+                    : reserva.NomeDoHospede;
+
+            return new ReservaDto
+            {
+                Id = reserva.Id,
+                CheckIn = reserva.CheckIn,
+                CheckOut = reserva.CheckOut,
+                NomeDoHospede = nomeDoTitular,
+                QuartoId = reserva.QuartoId,
+                NumeroQuarto = quartosPorId.ContainsKey(reserva.QuartoId) ? quartosPorId[reserva.QuartoId] : "",
+                Status = reserva.Status.ToString(),
+            };
         }).ToList();
 
         return new ReservasPaginadasDto
