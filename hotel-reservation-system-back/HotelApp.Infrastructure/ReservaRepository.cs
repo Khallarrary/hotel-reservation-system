@@ -95,6 +95,14 @@ namespace HotelApp.Infrastructure
 
         }
 
+        public async Task<List<Reserva>> ListarReservasParaMapaAsync(int hotelId)
+        {
+            return await _context.Reservas.Where(r => r.HotelId == hotelId && (r.Status == ReservaStatus.Confirmada || r.Status == ReservaStatus.CheckIn))
+                .AsNoTracking()
+                .Include(r => r.Hospedes.Where(v => v.Titular && v.HotelId == hotelId))
+                .ToListAsync();
+        }
+
         private IQueryable<Reserva> MontarQuery(ReservaConsultaDto consulta, int hotelId)
         {
             var query = _context.Reservas
@@ -155,6 +163,8 @@ namespace HotelApp.Infrastructure
         {
             await _context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({hotelId}, hashtext({chaveIdempotencia.ToString("D")}))");
         }
+
+
 
     }
    

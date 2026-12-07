@@ -49,6 +49,32 @@ public class QuartoServiceTests
     }
 
     [Fact]
+    public async Task ObterTodos_Deve_Mostrar_Nome_Atual_Do_Titular_E_Manter_Nome_Salvo_Sem_Vinculo()
+    {
+        var titular = new Hospede(HotelId, "Maria Ribeiro", TipoDocumento.CPF, "12345678909", null, null);
+        typeof(Hospede).GetProperty(nameof(Hospede.Id))!.SetValue(titular, 1);
+
+        var checkIn = new DateTime(2030, 4, 10);
+        var checkOut = new DateTime(2030, 4, 12);
+        var reservaComTitular = new Reserva(checkIn, checkOut, "Maria Silva", 10, HotelId, DataAtual);
+        reservaComTitular.AdicionarHospede(titular, true);
+        var reservaSemVinculo = new Reserva(checkIn, checkOut, "Joao", 20, HotelId, DataAtual);
+
+        var service = CriarService(
+            new QuartoRepositoryFake(CriarQuarto(10, "101"), CriarQuarto(20, "102")),
+            CriarCategoria(),
+            [reservaComTitular, reservaSemVinculo],
+            [titular]);
+
+        var resultado = await service.ObterTodos();
+
+        var quarto101 = resultado.Should().ContainSingle(quarto => quarto.numero == "101").Which;
+        quarto101.ReservaList.Should().ContainSingle().Which.NomeDoHospede.Should().Be("Maria Ribeiro");
+        var quarto102 = resultado.Should().ContainSingle(quarto => quarto.numero == "102").Which;
+        quarto102.ReservaList.Should().ContainSingle().Which.NomeDoHospede.Should().Be("Joao");
+    }
+
+    [Fact]
     public async Task ObterTodos_Deve_Exibir_Nome_Da_Categoria_Inativa_Do_Quarto()
     {
         var quarto = new Quarto("101", CategoriaId, HotelId);
@@ -217,12 +243,14 @@ public class QuartoServiceTests
     private static QuartoService CriarService(
         QuartoRepositoryFake repository,
         CategoriaQuarto categoria,
-        List<Reserva>? reservas = null) =>
+        List<Reserva>? reservas = null,
+        List<Hospede>? hospedes = null) =>
         new(
             repository,
             new ReservaRepositoryFake(reservas ?? []),
             new HotelContextoFake(HotelId),
-            new CategoriaQuartoRepositoryFake(categoria));
+            new CategoriaQuartoRepositoryFake(categoria),
+            new HospedeRepositoryFake(hospedes ?? []));
 
     private static CategoriaQuarto CriarCategoria(int hotelId = HotelId)
     {
@@ -313,6 +341,21 @@ public class QuartoServiceTests
             throw new NotSupportedException();
     }
 
+    private sealed class HospedeRepositoryFake(List<Hospede> hospedes) : IHospedeRepository
+    {
+        public Task<List<Hospede>> ObterPorIdsAsync(IReadOnlyCollection<int> hospedeIds, int hotelId) =>
+            Task.FromResult(hospedes.Where(h => h.HotelId == hotelId && hospedeIds.Contains(h.Id)).ToList());
+
+        public Task AdicionarAsync(Hospede hospede) => throw new NotSupportedException();
+
+        public Task<Hospede?> ObterPorIdAsync(int id, int hotelId) => throw new NotSupportedException();
+
+        public Task<Hospede?> ObterPorDocumentoAsync(TipoDocumento tipoDocumento, string documentoNormalizado, int hotelId) =>
+            throw new NotSupportedException();
+
+        public Task AtualizarAsync(Hospede hospede) => throw new NotSupportedException();
+    }
+
     private sealed class ReservaRepositoryFake : IReservaRepository
     {
         private readonly List<Reserva> _reservas;
@@ -327,6 +370,12 @@ public class QuartoServiceTests
 
         public Task<List<Reserva>> ObterReservasPorQuartoAsync(int quartoId, int hotelId) =>
             Task.FromResult(_reservas);
+
+        public Task<List<Reserva>> ListarReservasParaMapaAsync(int hotelId) =>
+            Task.FromResult(_reservas
+                .Where(r => r.HotelId == hotelId &&
+                    (r.Status == ReservaStatus.Confirmada || r.Status == ReservaStatus.CheckIn))
+                .ToList());
 
         public Task AdicionarReservaAsync(Reserva reserva) => Task.CompletedTask;
 

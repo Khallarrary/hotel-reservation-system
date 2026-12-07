@@ -976,6 +976,9 @@ public class ReservaServiceTests
         public Task<List<Reserva>> ObterReservasPorQuartoAsync(int quartoId, int hotelId) =>
             Task.FromResult(new List<Reserva>());
 
+        public Task<List<Reserva>> ListarReservasParaMapaAsync(int hotelId) =>
+            Task.FromResult(new List<Reserva>());
+
         public Task<List<Reserva>> ListarReservasAsync(int hotelId) =>
             Task.FromResult(new List<Reserva>());
 

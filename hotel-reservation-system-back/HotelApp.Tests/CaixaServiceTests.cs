@@ -375,6 +375,9 @@ public class CaixaServiceTests
             return Task.FromResult(new List<Reserva>());
         }
 
+        public Task<List<Reserva>> ListarReservasParaMapaAsync(int hotelId) =>
+            Task.FromResult(new List<Reserva>());
+
         public Task AdicionarReservaAsync(Reserva reserva)
         {
             return Task.CompletedTask;
