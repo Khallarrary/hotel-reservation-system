@@ -102,7 +102,7 @@ namespace HotelApp.Application.Services
 
         }
 
-        public async Task Atualizar(int id, string nome, string tipoDocumento, string documento, string? email, string? telefone)
+        public async Task<HospedeDto> Atualizar(int id, string nome, string tipoDocumento, string documento, string? email, string? telefone)
         {
             var hotelId = _hotelContexto.ObterHotelId();
 
@@ -143,6 +143,16 @@ namespace HotelApp.Application.Services
             hospede.AtualizarDados(nome, tipoDocumentoConvertido, documento, email, telefone);
 
             await _repository.AtualizarAsync(hospede);
+
+            return new HospedeDto
+            {
+                Id = hospede.Id,
+                Nome = hospede.Nome,
+                TipoDocumento = hospede.TipoDocumento.ToString(),
+                Documento = hospede.Documento,
+                Email = hospede.Email,
+                Telefone = hospede.Telefone
+            };
         }
 
 

@@ -37,11 +37,11 @@ namespace HotelApp.Api.Controllers
 
         [Authorize]
         [HttpPut("{id:int}")]
-        public async Task<IActionResult> Atualizar(int id, [FromBody] AtualizarHospedeDto request)
+        public async Task<ActionResult<HospedeDto>> Atualizar(int id, [FromBody] AtualizarHospedeDto request)
         {
-            await _service.Atualizar(id, request.Nome, request.TipoDocumento, request.Documento, request.Email,request.Telefone);
+            var hospede = await _service.Atualizar(id, request.Nome, request.TipoDocumento,request.Documento, request.Email, request.Telefone);
 
-            return NoContent();
+            return Ok(hospede);
         }
     }
 }

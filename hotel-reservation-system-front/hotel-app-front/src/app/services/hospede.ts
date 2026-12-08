@@ -55,8 +55,8 @@ export class HospedeService {
     );
   }
 
-  atualizar(id: number, dados: AtualizarHospede): Observable<void> {
-    return this.http.put<void>(`${this.apiUrl}/${id}`, dados)
+  atualizar(id: number, dados: AtualizarHospede): Observable<Hospede> {
+    return this.http.put<Hospede>(`${this.apiUrl}/${id}`, dados)
   }
 
 }

@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Reserva, ReservaHospedeDetalhe } from '../services/reserva';
 import { AtualizarHospede, HospedeService} from '../services/hospede';
-import { finalize, switchMap } from 'rxjs';
+import { finalize } from 'rxjs';
 
 
 @Component({
@@ -29,10 +29,21 @@ export class ReservaDetalhes {
     @Output() cancelar = new EventEmitter<void>();
     @Output() checkin = new EventEmitter<void>();
     @Output() caixa = new EventEmitter<void>();
+    @Output() hospedeAtualizado = new EventEmitter<void>();
+
     mensagemAcaoPrincipal = '';
     hospedeSelecionadoId: number | null = null;
 
+
+    get edicaoHospedeAtiva(): boolean {
+        return this.hospedeEmEdicaoId !== null || this.salvandoHospede;
+    }
+
     alternarHospede(hospedeId: number): void {
+        if (this.edicaoHospedeAtiva) {
+            return;
+        }
+
         this.hospedeSelecionadoId = this.hospedeSelecionadoId === hospedeId
             ? null
             : hospedeId;
@@ -65,6 +76,10 @@ export class ReservaDetalhes {
     }
 
     aoFechar(): void{
+        if (this.edicaoHospedeAtiva) {
+            return;
+        }
+
         this.hospedeSelecionadoId = null;
         this.cancelarEdicao();
         this.fechar.emit();
@@ -72,10 +87,18 @@ export class ReservaDetalhes {
     }
 
     aoCaixa(): void{
+        if (this.edicaoHospedeAtiva) {
+            return;
+        }
+
         this.caixa.emit();
     }
     
     aoCancelar(): void{
+        if (this.edicaoHospedeAtiva) {
+            return;
+        }
+
         this.cancelar.emit();
     }
 
@@ -84,6 +107,10 @@ export class ReservaDetalhes {
     }
 
     tentarCheckIn(): void {
+        if (this.edicaoHospedeAtiva) {
+            return;
+        }
+
         if (this.podeRealizarCheckIn()) {
             this.mensagemAcaoPrincipal = '';
             this.aoCheckIn();
@@ -150,6 +177,10 @@ export class ReservaDetalhes {
     }
 
     iniciarEdicao(hospede: ReservaHospedeDetalhe): void {
+        if (this.edicaoHospedeAtiva) {
+            return;
+        }
+
         this.hospedeEmEdicaoId = hospede.id;
 
         this.dadosHospedeEmEdicao = {
@@ -195,11 +226,6 @@ export class ReservaDetalhes {
 
         this.hospedeService.atualizar(hospede.id, dados)
         .pipe(
-            switchMap(() =>
-                this.hospedeService.obterPorDocumento({
-                    tipoDocumento: dados.tipoDocumento,
-                    documento: dados.documento
-                })),
             finalize(() => {
                 this.salvandoHospede = false;
             })
@@ -207,6 +233,7 @@ export class ReservaDetalhes {
             next: hospedeAtualizado => {
                 Object.assign(hospede, hospedeAtualizado);
                 this.cancelarEdicao();
+                this.hospedeAtualizado.emit();
             },
             error: err => {
                 this.erroEdicaoHospede = err.error?.message || 'Não foi possivel atualizar o hospede';

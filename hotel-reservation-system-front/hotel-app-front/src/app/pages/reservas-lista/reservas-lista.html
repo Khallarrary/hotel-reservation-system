@@ -67,6 +67,7 @@
   <reserva-detalhes-modal
     *ngIf="reservaSelecionada"
     [reserva]="reservaSelecionada"
+    (hospedeAtualizado)="recarregarDados()"
     (fechar)="fecharDetalhesReserva()"
     (cancelar)="deletarReservaSelecionada()"
     (checkin)="realizarCheckIn()"
