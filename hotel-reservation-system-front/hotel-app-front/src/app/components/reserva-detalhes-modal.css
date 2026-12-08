@@ -276,7 +276,8 @@
 }
 
 .hospede-edicao input,
-.hospede-edicao select {
+.hospede-edicao select,
+.observacao-campo {
   width: 100%;
   min-width: 0;
   min-height: 40px;
@@ -292,7 +293,8 @@
 }
 
 .hospede-edicao input:focus,
-.hospede-edicao select:focus {
+.hospede-edicao select:focus,
+.observacao-campo:focus {
   border-color: var(--gold-400);
   box-shadow: 0 0 0 3px rgba(240, 184, 0, 0.14);
 }
@@ -364,6 +366,29 @@
 .modal-field-full {
   grid-column: 1 / -1;
   background: linear-gradient(135deg, var(--white), var(--gray-100));
+}
+
+.observacao-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.observacao-texto {
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.observacao-versao,
+.observacao-campo {
+  grid-column: 1 / -1;
+}
+
+.observacao-campo {
+  resize: vertical;
 }
 
 .modal-field span {

@@ -70,9 +70,19 @@ namespace HotelApp.Infrastructure
 
         public async Task AtualizarReservaAsync(Reserva reserva)
         {
-            _context.Reservas.Update(reserva);
+            if (_context.Entry(reserva).State == EntityState.Detached)
+            {
+                throw new InvalidOperationException("A reserva deve estar rastreada para ser atualizada.");
+            }
+
             await _context.SaveChangesAsync();
         }
+
+        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacaoOriginal, string? observacao) =>
+            _context.Reservas
+                .Where(r => r.Id == id && r.HotelId == hotelId && r.Observacao == observacaoOriginal &&
+                    (r.Status == ReservaStatus.Confirmada || r.Status == ReservaStatus.CheckIn))
+                .ExecuteUpdateAsync(set => set.SetProperty(r => r.Observacao, observacao));
 
         public async Task<int> ContarReservasAsync(ReservaConsultaDto consulta, int hotelId)
         {

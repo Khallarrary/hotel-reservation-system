@@ -280,7 +280,7 @@ jobs:
       - name: Construir e publicar imagem
         run: |
           IMAGE="acrhotelapp7910.azurecr.io/hotelapp-api:${{ github.sha }}"
-          docker build -t "$IMAGE" ./hotel-reservation-system-back
+          docker build --build-arg HOTELAPP_REVISION="$GITHUB_SHA" -t "$IMAGE" ./hotel-reservation-system-back
           docker push "$IMAGE"
 
       - name: Atualizar API no Azure
@@ -295,8 +295,24 @@ jobs:
             --resource-group rg-hotelapp-demo \
             --name hotelapp-api-demo-8066
 
+      - name: Aguardar API da revisão publicada
+        timeout-minutes: 6
+        run: |
+          for attempt in {1..24}; do
+            if headers="$(curl --fail --silent --max-time 5 --dump-header - --output /dev/null \
+              https://hotelapp-api-demo-8066.azurewebsites.net/health/ready)"; then
+              revision="$(awk 'tolower($1) == "x-hotelapp-revision:" { sub(/\r$/, "", $2); print $2 }' <<< "$headers")"
+              if [ "$revision" = "$GITHUB_SHA" ]; then
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+          echo "A API da revisão $GITHUB_SHA não ficou pronta a tempo."
+          exit 1
+
   deploy-frontend:
-    needs: [backend, frontend, migrate-database]
+    needs: [frontend, deploy-backend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 

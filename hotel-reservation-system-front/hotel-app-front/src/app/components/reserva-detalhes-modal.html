@@ -15,7 +15,7 @@
           }">
           {{ reserva.status }}
         </span>
-        <button type="button" class="modal-close" [disabled]="edicaoHospedeAtiva" (click)="aoFechar()">
+        <button type="button" class="modal-close" [disabled]="edicaoAtiva" (click)="aoFechar()">
           x
         </button>
       </div>
@@ -37,7 +37,7 @@
                 class="hospede-resumo"
                 [class.hospede-resumo-aberto]="hospedeEstaAberto(hospede.id)"
                 [attr.aria-expanded]="hospedeEstaAberto(hospede.id)"
-                [disabled]="edicaoHospedeAtiva"
+                [disabled]="edicaoAtiva"
                 (click)="alternarHospede(hospede.id)">
                 <span class="hospede-avatar">{{ hospede.nome.charAt(0) }}</span>
                 <span class="hospede-identidade">
@@ -68,7 +68,7 @@
                   <button
                     type="button"
                     class="btn-editar-hospede"
-                    [disabled]="edicaoHospedeAtiva"
+                    [disabled]="edicaoAtiva"
                     (click)="iniciarEdicao(hospede)">
                     Editar dados
                   </button>
@@ -174,25 +174,65 @@
           <span>ID da reserva</span>
           <strong>{{ reserva.id }}</strong>
         </div>
+
+        <section class="modal-field modal-field-full" aria-labelledby="titulo-observacao-reserva">
+          <div class="observacao-cabecalho">
+            <span id="titulo-observacao-reserva">Observações da reserva</span>
+            <button *ngIf="podeEditarObservacao && rascunhoObservacao === null"
+                    type="button" class="btn-editar-hospede" [disabled]="edicaoAtiva"
+                    (click)="iniciarEdicaoObservacao()">Editar observação</button>
+          </div>
+
+          <form *ngIf="rascunhoObservacao !== null; else observacaoSomenteLeitura"
+                class="hospede-edicao" (ngSubmit)="salvarObservacao()">
+            <div *ngIf="observacaoRevisada" class="observacao-versao">
+              <span>Observação atual</span>
+              <p class="observacao-texto">{{ reserva.observacao || 'Sem observações.' }}</p>
+            </div>
+            <textarea class="observacao-campo" name="observacaoReserva"
+                      aria-labelledby="titulo-observacao-reserva"
+                      rows="3" maxlength="1000"
+                      [(ngModel)]="rascunhoObservacao" [disabled]="observacaoEmRequisicao"></textarea>
+            <p *ngIf="erroObservacao" class="hospede-edicao-erro" role="alert">{{ erroObservacao }}</p>
+            <div *ngIf="conflitoObservacao" class="observacao-versao">
+              <button type="button" class="btn-editar-hospede" [disabled]="observacaoEmRequisicao"
+                      (click)="revisarObservacaoAtual()">
+                {{ recarregandoObservacao() ? 'Carregando...' : 'Ver observação atual' }}
+              </button>
+            </div>
+            <div class="hospede-edicao-acoes">
+              <button type="button" (click)="cancelarEdicaoObservacao()" [disabled]="observacaoEmRequisicao">
+                Cancelar edição
+              </button>
+              <button type="submit" [disabled]="observacaoEmRequisicao || conflitoObservacao || !podeEditarObservacao">
+                {{ salvandoObservacao() ? 'Salvando...' : (observacaoRevisada ? 'Salvar meu texto' : 'Salvar observação') }}
+              </button>
+            </div>
+          </form>
+
+          <ng-template #observacaoSomenteLeitura>
+            <p class="observacao-texto">{{ reserva.observacao || 'Sem observações.' }}</p>
+          </ng-template>
+        </section>
       </div>
 
       <div class="modal-actions">
         <div *ngIf="reserva.status === 'Confirmada'" class="btn-disabled-wrapper" (click)="tentarCheckIn()">
-          <button type="button" class="btn-modal btn-modal-primary" [disabled]="edicaoHospedeAtiva || !podeRealizarCheckIn()">
+          <button type="button" class="btn-modal btn-modal-primary" [disabled]="edicaoAtiva || !podeRealizarCheckIn()">
             Check-in
           </button>
         </div>
         <button 
           type="button" 
           class="btn-modal btn-modal-danger"
-          [disabled]="edicaoHospedeAtiva || reserva.status !== 'Confirmada'"
+          [disabled]="edicaoAtiva || reserva.status !== 'Confirmada'"
           (click)="aoCancelar()">
           Cancelar
         </button>
         <button 
           type="button" 
           class="btn-modal btn-modal-muted" 
-          [disabled]="edicaoHospedeAtiva"
+          [disabled]="edicaoAtiva"
           (click)="aoCaixa()">
           Caixa
       </button>

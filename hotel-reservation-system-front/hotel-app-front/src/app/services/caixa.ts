@@ -16,6 +16,8 @@ export interface LancamentoConta {
 
 export interface CaixaResumo {
   reservaId: number;
+  checkIn: string;
+  checkOut: string;
   contaReservaId: number;
   statusConta: string;
   totalDebitos: number;
@@ -23,6 +25,7 @@ export interface CaixaResumo {
   saldo: number;
   lancamentos: LancamentoConta[];
   statusReserva: string;
+  observacaoReserva?: string | null;
 }
 
 export interface LancarCredito {

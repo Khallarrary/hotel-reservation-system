@@ -1,8 +1,8 @@
 
-import { Component, EventEmitter, Input, Output} from '@angular/core';
+import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Reserva, ReservaHospedeDetalhe } from '../services/reserva';
+import { Reserva, ReservaHospedeDetalhe, ReservaService } from '../services/reserva';
 import { AtualizarHospede, HospedeService} from '../services/hospede';
 import { finalize } from 'rxjs';
 
@@ -17,12 +17,23 @@ import { finalize } from 'rxjs';
 
 export class ReservaDetalhes {
 
-    constructor(private hospedeService: HospedeService) {}
+    constructor(
+        private hospedeService: HospedeService,
+        private reservaService: ReservaService
+    ) {}
 
     hospedeEmEdicaoId: number | null = null;
     dadosHospedeEmEdicao: AtualizarHospede | null = null;
     salvandoHospede = false;
     erroEdicaoHospede = '';
+
+    private observacaoOriginal: string | null = null;
+    rascunhoObservacao: string | null = null;
+    readonly salvandoObservacao = signal(false);
+    readonly recarregandoObservacao = signal(false);
+    erroObservacao = '';
+    conflitoObservacao = false;
+    observacaoRevisada = false;
 
     @Input() reserva: Reserva | null = null
     @Output() fechar = new EventEmitter<void>();
@@ -35,12 +46,21 @@ export class ReservaDetalhes {
     hospedeSelecionadoId: number | null = null;
 
 
-    get edicaoHospedeAtiva(): boolean {
-        return this.hospedeEmEdicaoId !== null || this.salvandoHospede;
+    get edicaoAtiva(): boolean {
+        return this.hospedeEmEdicaoId !== null || this.salvandoHospede ||
+            this.rascunhoObservacao !== null || this.salvandoObservacao();
+    }
+
+    get podeEditarObservacao(): boolean {
+        return this.reserva?.status === 'Confirmada' || this.reserva?.status === 'CheckIn';
+    }
+
+    get observacaoEmRequisicao(): boolean {
+        return this.salvandoObservacao() || this.recarregandoObservacao();
     }
 
     alternarHospede(hospedeId: number): void {
-        if (this.edicaoHospedeAtiva) {
+        if (this.edicaoAtiva) {
             return;
         }
 
@@ -76,7 +96,7 @@ export class ReservaDetalhes {
     }
 
     aoFechar(): void{
-        if (this.edicaoHospedeAtiva) {
+        if (this.edicaoAtiva) {
             return;
         }
 
@@ -87,7 +107,7 @@ export class ReservaDetalhes {
     }
 
     aoCaixa(): void{
-        if (this.edicaoHospedeAtiva) {
+        if (this.edicaoAtiva) {
             return;
         }
 
@@ -95,7 +115,7 @@ export class ReservaDetalhes {
     }
     
     aoCancelar(): void{
-        if (this.edicaoHospedeAtiva) {
+        if (this.edicaoAtiva) {
             return;
         }
 
@@ -107,7 +127,7 @@ export class ReservaDetalhes {
     }
 
     tentarCheckIn(): void {
-        if (this.edicaoHospedeAtiva) {
+        if (this.edicaoAtiva) {
             return;
         }
 
@@ -177,7 +197,7 @@ export class ReservaDetalhes {
     }
 
     iniciarEdicao(hospede: ReservaHospedeDetalhe): void {
-        if (this.edicaoHospedeAtiva) {
+        if (this.edicaoAtiva) {
             return;
         }
 
@@ -198,6 +218,78 @@ export class ReservaDetalhes {
     this.hospedeEmEdicaoId = null;
     this.dadosHospedeEmEdicao = null;
     this.erroEdicaoHospede = '';
+    }
+
+    iniciarEdicaoObservacao(): void {
+        if (!this.podeEditarObservacao || this.edicaoAtiva) {
+            return;
+        }
+
+        this.observacaoOriginal = this.reserva?.observacao ?? null;
+        this.rascunhoObservacao = this.observacaoOriginal ?? '';
+        this.erroObservacao = '';
+        this.conflitoObservacao = false;
+        this.observacaoRevisada = false;
+    }
+
+    cancelarEdicaoObservacao(): void {
+        if (!this.observacaoEmRequisicao) {
+            this.rascunhoObservacao = null;
+            this.erroObservacao = '';
+        }
+    }
+
+    revisarObservacaoAtual(): void {
+        const reserva = this.reserva;
+        if (!reserva || !this.conflitoObservacao || this.observacaoEmRequisicao) {
+            return;
+        }
+
+        this.recarregandoObservacao.set(true);
+        this.reservaService.obterPorId(reserva.id)
+            .pipe(finalize(() => this.recarregandoObservacao.set(false)))
+            .subscribe({
+                next: detalhes => {
+                    this.observacaoOriginal = detalhes.observacao ?? null;
+                    reserva.observacao = this.observacaoOriginal;
+                    reserva.status = detalhes.status;
+                    this.conflitoObservacao = false;
+                    this.observacaoRevisada = true;
+                    this.erroObservacao = this.podeEditarObservacao
+                        ? ''
+                        : 'Esta reserva não permite mais editar a observação.';
+                },
+                error: () => {
+                    this.erroObservacao = 'Não foi possível carregar a observação atual.';
+                }
+            });
+    }
+
+    salvarObservacao(): void {
+        const reserva = this.reserva;
+        const rascunho = this.rascunhoObservacao;
+
+        if (!reserva || rascunho === null || !this.podeEditarObservacao ||
+            this.conflitoObservacao || this.observacaoEmRequisicao) {
+            return;
+        }
+
+        this.salvandoObservacao.set(true);
+        this.erroObservacao = '';
+
+        this.reservaService.atualizarObservacao(reserva.id, this.observacaoOriginal, rascunho)
+            .pipe(finalize(() => this.salvandoObservacao.set(false)))
+            .subscribe({
+                next: ({ observacao }) => {
+                    reserva.observacao = observacao;
+                    this.rascunhoObservacao = null;
+                },
+                error: err => {
+                    this.conflitoObservacao = err.status === 409;
+                    this.observacaoRevisada = false;
+                    this.erroObservacao = err.error?.message || 'Não foi possível salvar a observação.';
+                }
+            });
     }
 
     salvarEdicao(hospede: ReservaHospedeDetalhe): void {

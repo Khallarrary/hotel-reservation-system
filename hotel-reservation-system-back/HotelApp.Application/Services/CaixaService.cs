@@ -230,13 +230,16 @@ namespace HotelApp.Application.Services
             return new CaixaResumoDto
             {
                 ReservaId = reservaId,
+                CheckIn = reserva.CheckIn,
+                CheckOut = reserva.CheckOut,
                 ContaReservaId = conta.Id,
                 StatusConta = conta.Status.ToString(),
                 TotalDebitos = totalDebitos,
                 TotalCreditos = totalCreditos,
                 Saldo = totalDebitos - totalCreditos,
                 Lancamentos = lancamentos,
-                StatusReserva = reserva.Status.ToString()
+                StatusReserva = reserva.Status.ToString(),
+                ObservacaoReserva = reserva.Observacao
             };
         }
 

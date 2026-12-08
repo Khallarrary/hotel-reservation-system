@@ -581,6 +581,96 @@ public class ReservaServiceTests
     }
 
     [Fact]
+    public async Task Deve_Salvar_Observacao_Devolver_No_Detalhe_E_Permitir_Limpar()
+    {
+        var reserva = CriarReserva(25, 1);
+        var service = CriarServiceParaObservacao(reserva);
+
+        var observacao = await service.AtualizarObservacaoAsync(reserva.Id, null, "  Chega tarde.\nPreparar berco.  ");
+        var detalhe = await service.ObterReservaPorId(reserva.Id);
+
+        observacao.Should().Be("Chega tarde.\nPreparar berco.");
+        detalhe.Observacao.Should().Be(observacao);
+        reserva.Status.Should().Be(ReservaStatus.Confirmada);
+
+        (await service.AtualizarObservacaoAsync(reserva.Id, observacao, " \t ")).Should().BeNull();
+        (await service.ObterReservaPorId(reserva.Id)).Observacao.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(ReservaStatus.CheckIn)]
+    [InlineData(ReservaStatus.CheckOut)]
+    [InlineData(ReservaStatus.Cancelada)]
+    public async Task Deve_Permitir_Editar_Observacao_Somente_Em_Reserva_Ativa(ReservaStatus status)
+    {
+        var reserva = CriarReserva(25, 1);
+        var service = CriarServiceParaObservacao(reserva);
+        await service.AtualizarObservacaoAsync(reserva.Id, null, "Nota original");
+
+        if (status == ReservaStatus.Cancelada)
+        {
+            reserva.Cancelar();
+        }
+        else
+        {
+            reserva.RealizarCheckIn(new DateOnly(2030, 4, 2));
+            if (status == ReservaStatus.CheckOut)
+            {
+                reserva.RealizarCheckOut(new DateOnly(2030, 4, 3), false);
+            }
+        }
+
+        if (status == ReservaStatus.CheckIn)
+        {
+            (await service.AtualizarObservacaoAsync(reserva.Id, "Nota original", "Nova nota")).Should().Be("Nova nota");
+        }
+        else
+        {
+            Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, "Nota original", "Nova nota");
+            await acao.Should().ThrowAsync<ConflictException>();
+            reserva.Observacao.Should().Be("Nota original");
+        }
+    }
+
+    [Fact]
+    public async Task Nao_Deve_Editar_Observacao_De_Reserva_De_Outro_Hotel()
+    {
+        var reserva = CriarReserva(25, 2);
+        var service = CriarServiceParaObservacao(reserva);
+        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, null, "Nova nota");
+
+        await acao.Should().ThrowAsync<NotFoundException>();
+        reserva.Observacao.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Nao_Deve_Salvar_Observacao_Acima_Do_Limite()
+    {
+        var reserva = CriarReserva(25, 1);
+        var service = CriarServiceParaObservacao(reserva);
+        var texto = new string('x', Reserva.TamanhoMaximoObservacao + 1);
+        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, null, texto);
+
+        await acao.Should().ThrowAsync<ArgumentException>();
+        reserva.Observacao.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Nao_Deve_Sobrescrever_Observacao_Quando_Texto_Original_Ficou_Desatualizado()
+    {
+        var reserva = CriarReserva(25, 1);
+        var service = CriarServiceParaObservacao(reserva);
+        var original = (await service.ObterReservaPorId(reserva.Id)).Observacao;
+        await service.AtualizarObservacaoAsync(reserva.Id, original, "Primeira alteracao");
+
+        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, original, "Segunda alteracao");
+
+        await acao.Should().ThrowAsync<ConflictException>()
+            .WithMessage("A observação foi alterada em outra sessão.");
+        reserva.Observacao.Should().Be("Primeira alteracao");
+    }
+
+    [Fact]
     public async Task Deve_Listar_Nome_Atual_Do_Titular_E_Manter_Nome_Salvo_Sem_Vinculo()
     {
         const int hotelId = 1;
@@ -783,6 +873,19 @@ public class ReservaServiceTests
 
         return hospede;
     }
+
+    private static ReservaService CriarServiceParaObservacao(Reserva reserva) =>
+        new(
+            new ReservaRepositoryFake(reserva.Id, reserva),
+            new QuartoRepositoryFake(new Quarto("101", CategoriaQuartoId, 1), reserva.QuartoId),
+            new ContaReservaRepositoryFake(),
+            new HotelContextoFake(1),
+            new TransacaoFake(),
+            new ConsultaSaldoContaFake(0m),
+            new RelogioHotelFake(DataAtual),
+            new HotelRepositoryFake(1),
+            new HospedeRepositoryFake(),
+            new CategoriaQuartoRepositoryFake(1));
 
     private static Reserva CriarReserva(int reservaId, int hotelId)
     {
@@ -1006,6 +1109,20 @@ public class ReservaServiceTests
         {
             ReservaAtualizada = reserva;
             return Task.CompletedTask;
+        }
+
+        public async Task<int> AtualizarObservacaoAsync(
+            int id, int hotelId, string? observacaoOriginal, string? observacao)
+        {
+            var reserva = await ObterReservaPorIdAsync(id, hotelId);
+            if (reserva?.Status is not (ReservaStatus.Confirmada or ReservaStatus.CheckIn) ||
+                reserva.Observacao != observacaoOriginal)
+            {
+                return 0;
+            }
+
+            typeof(Reserva).GetProperty(nameof(Reserva.Observacao))!.SetValue(reserva, observacao);
+            return 1;
         }
 
         public Task<int> ContarReservasAsync(ReservaConsultaDto consulta, int hotelId) =>

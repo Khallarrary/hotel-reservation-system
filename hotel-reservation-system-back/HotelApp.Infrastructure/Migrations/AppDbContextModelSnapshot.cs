@@ -254,6 +254,10 @@ namespace HotelApp.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<int>("QuartoId")
                         .HasColumnType("integer");
 

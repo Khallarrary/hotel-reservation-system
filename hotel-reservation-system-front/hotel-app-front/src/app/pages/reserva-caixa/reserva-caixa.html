@@ -5,10 +5,7 @@
 
   <div *ngIf="caixa !== null">
     <header class="page-header">
-      <div>
-        <span class="page-eyebrow">Caixa</span>
-        <h2>Reserva #{{ caixa.reservaId }}</h2>
-      </div>
+      <span class="page-eyebrow">Caixa</span>
 
       <div class="header-actions">
         <button type="button" class="btn-back" (click)="voltar()">
@@ -35,6 +32,18 @@
           Encerrar conta
         </button>
       </div>
+
+      <div class="reserva-identificacao">
+        <h2>Reserva #{{ caixa.reservaId }}</h2>
+        <div class="reserva-data">
+          <span>Check-in</span>
+          <strong>{{ (caixa.checkIn | date:'dd/MM/yyyy':'UTC') || 'Não informado' }}</strong>
+        </div>
+        <div class="reserva-data">
+          <span>Check-out</span>
+          <strong>{{ (caixa.checkOut | date:'dd/MM/yyyy':'UTC') || 'Não informado' }}</strong>
+        </div>
+      </div>
     </header>
 
     <div *ngIf="mensagemSucesso || mensagemErro" class="alert-stack">
@@ -47,6 +56,12 @@
       </div>
     </div>
 
+
+    <section *ngIf="caixa.observacaoReserva as observacao" class="caixa-observacao"
+             aria-labelledby="caixa-observacao-titulo">
+      <h3 id="caixa-observacao-titulo">Observações da reserva</h3>
+      <p>{{ observacao }}</p>
+    </section>
 
     <form
       class="lancamento-form"
