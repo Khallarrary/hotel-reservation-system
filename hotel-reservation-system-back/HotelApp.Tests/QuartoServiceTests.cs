@@ -396,6 +396,9 @@ public class QuartoServiceTests
 
         public Task AtualizarReservaAsync(Reserva reserva) => Task.CompletedTask;
 
+        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacao) =>
+            throw new NotSupportedException();
+
         public Task<int> ContarReservasAsync(ReservaConsultaDto consulta, int hotelId) =>
             Task.FromResult(_reservas.Count);
 

@@ -11,7 +11,12 @@ export interface Reserva {
   quartoId: number;
   numeroQuarto: string;
   status: string;
+  observacao?: string | null;
   hospedes?: ReservaHospedeDetalhe[];
+}
+
+export interface ObservacaoReserva {
+  observacao: string | null;
 }
 
 export interface ReservaHospedeDetalhe {
@@ -72,6 +77,10 @@ listar(): Observable<Reserva[]> {
 
 obterPorId(id: number): Observable<Reserva> {
   return this.http.get<Reserva>(`${this.apiUrl}/${id}`);
+}
+
+atualizarObservacao(id: number, observacao: string | null): Observable<ObservacaoReserva> {
+  return this.http.patch<ObservacaoReserva>(`${this.apiUrl}/${id}/observacao`, { observacao });
 }
 
 criar(reserva: Reserva, chaveIdempotencia: string) {

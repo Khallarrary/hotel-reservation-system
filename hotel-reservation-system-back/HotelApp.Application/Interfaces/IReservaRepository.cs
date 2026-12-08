@@ -14,6 +14,7 @@ namespace HotelApp.Application.Interfaces
         Task DeletarReservaAsync(Reserva reserva);
         Task<Reserva?> ObterReservaPorIdAsync(int id, int hotelId);
         Task AtualizarReservaAsync(Reserva reserva);
+        Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacao);
         Task<int> ContarReservasAsync(ReservaConsultaDto consulta, int hotelId);
         Task<List<Reserva>> ListarReservasPaginadasAsync(ReservaConsultaDto consulta, int hotelId);
         Task<Reserva?> ObterPorChaveIdempotenciaAsync(Guid chaveIdempotencia, int hotelId);

@@ -256,6 +256,26 @@ public class CaixaServiceTests
         contaRepo.ConsultouPorReserva.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("Pacote de decoracao\nChegada apos as 22h")]
+    [InlineData(null)]
+    public async Task Resumo_Deve_Incluir_As_Datas_E_A_Observacao_Da_Reserva(string? observacao)
+    {
+        var reserva = CriarReserva(1);
+        typeof(Reserva).GetProperty(nameof(Reserva.Observacao))!.SetValue(reserva, observacao);
+        var caixa = CriarService(
+            new LancamentoContaRepositoryFake(),
+            new ContaReservaRepositoryFake(new ContaReserva(1)),
+            reserva: reserva);
+
+        var resumo = await caixa.ResumoCaixa(1);
+
+        resumo.CheckIn.Should().Be(reserva.CheckIn);
+        resumo.CheckOut.Should().Be(reserva.CheckOut);
+        resumo.ObservacaoReserva.Should().Be(observacao);
+        resumo.Lancamentos.Should().BeEmpty();
+    }
+
     private static CaixaService CriarService(
         ILancamentoContaRepository lancamentoRepo,
         IContaReservaRepository contaRepo,
@@ -377,6 +397,9 @@ public class CaixaServiceTests
 
         public Task<List<Reserva>> ListarReservasParaMapaAsync(int hotelId) =>
             Task.FromResult(new List<Reserva>());
+
+        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacao) =>
+            throw new NotSupportedException();
 
         public Task AdicionarReservaAsync(Reserva reserva)
         {

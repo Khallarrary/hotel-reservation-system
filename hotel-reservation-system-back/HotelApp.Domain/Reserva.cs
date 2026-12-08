@@ -2,11 +2,14 @@
 
 public class Reserva
 {
+    public const int TamanhoMaximoObservacao = 1000;
+
     public int Id { get; private set; }
     public int QuartoId { get; private set; }
     public DateTime CheckIn { get; private set; }
     public DateTime CheckOut { get; private set; }
     public string NomeDoHospede { get; private set; }
+    public string? Observacao { get; private set; }
     public ReservaStatus Status { get; private set; }
     public int HotelId { get; set; }
     public Guid? ChaveIdempotencia { get; private set; }

@@ -68,6 +68,10 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Reserva>()
+            .Property(r => r.Observacao)
+            .HasMaxLength(Reserva.TamanhoMaximoObservacao);
+
+        modelBuilder.Entity<Reserva>()
             .HasIndex(r => new
             {
                 r.HotelId,

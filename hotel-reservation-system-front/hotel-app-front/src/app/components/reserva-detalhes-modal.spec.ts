@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { Hospede, HospedeService } from '../services/hospede';
-import { ReservaHospedeDetalhe } from '../services/reserva';
+import { ObservacaoReserva, Reserva, ReservaHospedeDetalhe, ReservaService } from '../services/reserva';
 import { ReservaDetalhes } from './reserva-detalhes-modal';
 
 describe('ReservaDetalhes', () => {
   let component: ReservaDetalhes;
   let respostaPut: Subject<Hospede>;
+  let respostaObservacao: Subject<ObservacaoReserva>;
 
   const criarHospede = (id: number, nome: string): ReservaHospedeDetalhe => ({
     id,
@@ -20,13 +21,76 @@ describe('ReservaDetalhes', () => {
 
   beforeEach(() => {
     respostaPut = new Subject<Hospede>();
+    respostaObservacao = new Subject<ObservacaoReserva>();
     const hospedeService: Pick<HospedeService, 'atualizar'> = {
       atualizar: () => respostaPut.asObservable(),
     };
+    const reservaService: Pick<ReservaService, 'atualizarObservacao'> = {
+      atualizarObservacao: () => respostaObservacao.asObservable(),
+    };
     TestBed.configureTestingModule({
-      providers: [{ provide: HospedeService, useValue: hospedeService }],
+      providers: [
+        { provide: HospedeService, useValue: hospedeService },
+        { provide: ReservaService, useValue: reservaService },
+      ],
     });
-    component = new ReservaDetalhes(TestBed.inject(HospedeService));
+    component = new ReservaDetalhes(TestBed.inject(HospedeService), TestBed.inject(ReservaService));
+  });
+
+  const criarReserva = (status = 'Confirmada'): Reserva => ({
+    id: 25,
+    checkIn: '2030-04-02',
+    checkOut: '2030-04-03',
+    nomeDoHospede: 'Maria',
+    numeroQuarto: '101',
+    quartoId: 10,
+    status,
+    observacao: 'Nota anterior',
+  });
+
+  it('salva somente a observacao e mostra o texto devolvido pelo PATCH', () => {
+    const reserva = criarReserva();
+    component.reserva = reserva;
+    const salvar = vi.spyOn(TestBed.inject(ReservaService), 'atualizarObservacao');
+    component.iniciarEdicaoObservacao();
+    expect(component.rascunhoObservacao).toBe('Nota anterior');
+
+    component.rascunhoObservacao = '  Chega tarde.  ';
+    component.salvarObservacao();
+    component.cancelarEdicaoObservacao();
+    component.salvarObservacao();
+
+    expect(salvar).toHaveBeenCalledExactlyOnceWith(reserva.id, '  Chega tarde.  ');
+    expect(component.edicaoAtiva).toBe(true);
+    respostaObservacao.next({ observacao: 'Chega tarde.' });
+    respostaObservacao.complete();
+
+    expect(reserva.observacao).toBe('Chega tarde.');
+    expect(reserva.status).toBe('Confirmada');
+    expect(component.edicaoAtiva).toBe(false);
+  });
+
+  it('preserva o rascunho da observacao se a API rejeitar o PATCH', () => {
+    const reserva = criarReserva();
+    component.reserva = reserva;
+    component.iniciarEdicaoObservacao();
+    component.rascunhoObservacao = 'Nova nota';
+    component.salvarObservacao();
+
+    respostaObservacao.error({ error: { message: 'Reserva encerrada' } });
+
+    expect(component.salvandoObservacao()).toBe(false);
+    expect(component.rascunhoObservacao).toBe('Nova nota');
+    expect(component.erroObservacao).toBe('Reserva encerrada');
+    expect(reserva.observacao).toBe('Nota anterior');
+  });
+
+  it.each(['CheckOut', 'Cancelada'])('nao permite iniciar edicao da observacao em %s', status => {
+    component.reserva = criarReserva(status);
+    component.iniciarEdicaoObservacao();
+
+    expect(component.podeEditarObservacao).toBe(false);
+    expect(component.rascunhoObservacao).toBeNull();
   });
 
   it('mantem o rascunho ao tentar trocar de hospede ou fechar o modal', () => {
