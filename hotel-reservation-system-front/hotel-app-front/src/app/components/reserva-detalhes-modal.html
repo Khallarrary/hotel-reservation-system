@@ -15,7 +15,7 @@
           }">
           {{ reserva.status }}
         </span>
-        <button type="button" class="modal-close" (click)="aoFechar()">
+        <button type="button" class="modal-close" [disabled]="edicaoHospedeAtiva" (click)="aoFechar()">
           x
         </button>
       </div>
@@ -37,6 +37,7 @@
                 class="hospede-resumo"
                 [class.hospede-resumo-aberto]="hospedeEstaAberto(hospede.id)"
                 [attr.aria-expanded]="hospedeEstaAberto(hospede.id)"
+                [disabled]="edicaoHospedeAtiva"
                 (click)="alternarHospede(hospede.id)">
                 <span class="hospede-avatar">{{ hospede.nome.charAt(0) }}</span>
                 <span class="hospede-identidade">
@@ -49,15 +50,102 @@
                 <span class="hospede-seta" aria-hidden="true">&rsaquo;</span>
               </button>
 
-              <div *ngIf="hospedeEstaAberto(hospede.id)" class="hospede-dados">
-                <div>
-                  <span>E-mail</span>
-                  <strong>{{ hospede.email || 'Não informado' }}</strong>
-                </div>
-                <div>
-                  <span>Telefone</span>
-                  <strong>{{ formatarTelefone(hospede.telefone) }}</strong>
-                </div>
+              <div
+                *ngIf="hospedeEstaAberto(hospede.id)"
+                class="hospede-dados"
+                [class.hospede-dados-edicao]="hospedeEmEdicaoId === hospede.id">
+                <ng-container *ngIf="hospedeEmEdicaoId !== hospede.id">
+                  <div>
+                    <span>E-mail</span>
+                    <strong>{{ hospede.email || 'Não informado' }}</strong>
+                  </div>
+
+                  <div>
+                    <span>Telefone</span>
+                    <strong>{{ formatarTelefone(hospede.telefone) }}</strong>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="btn-editar-hospede"
+                    [disabled]="edicaoHospedeAtiva"
+                    (click)="iniciarEdicao(hospede)">
+                    Editar dados
+                  </button>
+                </ng-container>
+
+                <ng-container *ngIf="hospedeEmEdicaoId === hospede.id">
+                  <form
+                    *ngIf="dadosHospedeEmEdicao as dados"
+                    class="hospede-edicao"
+                    (ngSubmit)="salvarEdicao(hospede)">
+                    <label>
+                      Nome
+                      <input
+                        type="text"
+                        name="nomeHospedeEdicao"
+                        [disabled]="salvandoHospede"
+                        [(ngModel)]="dados.nome">
+                    </label>
+
+                    <label>
+                      Tipo de documento
+                      <select
+                        name="tipoDocumentoHospedeEdicao"
+                        [disabled]="salvandoHospede"
+                        [(ngModel)]="dados.tipoDocumento">
+                        <option value="CPF">CPF</option>
+                        <option value="Passaporte">Passaporte</option>
+                      </select>
+                    </label>
+
+                    <label>
+                      Documento
+                      <input
+                        type="text"
+                        name="documentoHospedeEdicao"
+                        [disabled]="salvandoHospede"
+                        [(ngModel)]="dados.documento">
+                    </label>
+
+                    <label>
+                      E-mail
+                      <input
+                        type="email"
+                        name="emailHospedeEdicao"
+                        [disabled]="salvandoHospede"
+                        [(ngModel)]="dados.email">
+                    </label>
+
+                    <label>
+                      Telefone
+                      <input
+                        type="tel"
+                        name="telefoneHospedeEdicao"
+                        [disabled]="salvandoHospede"
+                        [(ngModel)]="dados.telefone">
+                    </label>
+
+                    <p *ngIf="erroEdicaoHospede" class="hospede-edicao-erro">
+                      {{ erroEdicaoHospede }}
+                    </p>
+
+                    <div class="hospede-edicao-acoes">
+                      <button
+                        type="button"
+                        (click)="cancelarEdicao()"
+                        [disabled]="salvandoHospede">
+                        Cancelar
+                      </button>
+
+                      <button
+                        type="submit"
+                        [disabled]="salvandoHospede">
+                        {{ salvandoHospede ? 'Salvando...' : 'Salvar alterações' }}
+                      </button>
+                    </div>
+                  </form>
+                </ng-container>
               </div>
             </div>
           </div>
@@ -90,20 +178,21 @@
 
       <div class="modal-actions">
         <div *ngIf="reserva.status === 'Confirmada'" class="btn-disabled-wrapper" (click)="tentarCheckIn()">
-          <button type="button" class="btn-modal btn-modal-primary" [disabled]="!podeRealizarCheckIn()">
+          <button type="button" class="btn-modal btn-modal-primary" [disabled]="edicaoHospedeAtiva || !podeRealizarCheckIn()">
             Check-in
           </button>
         </div>
         <button 
           type="button" 
           class="btn-modal btn-modal-danger"
-          [disabled]="reserva.status !== 'Confirmada'"
+          [disabled]="edicaoHospedeAtiva || reserva.status !== 'Confirmada'"
           (click)="aoCancelar()">
           Cancelar
         </button>
         <button 
           type="button" 
           class="btn-modal btn-modal-muted" 
+          [disabled]="edicaoHospedeAtiva"
           (click)="aoCaixa()">
           Caixa
       </button>

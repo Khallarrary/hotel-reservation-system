@@ -12,13 +12,15 @@ namespace HotelApp.Application.Services
         private readonly IReservaRepository _reservaRepo;
         private readonly IHotelContexto _hotelContexto;
         private readonly ICategoriaQuartoRepository _categoriaRepo;
+        private readonly IHospedeRepository _hospedeRepo;
 
-        public QuartoService(IQuartoRepository repo, IReservaRepository reservaRepo, IHotelContexto hotelContexto, ICategoriaQuartoRepository categoriaRepo)
+        public QuartoService(IQuartoRepository repo, IReservaRepository reservaRepo, IHotelContexto hotelContexto, ICategoriaQuartoRepository categoriaRepo, IHospedeRepository hospedeRepo)
         {
             _repo = repo;
             _reservaRepo = reservaRepo;
             _hotelContexto = hotelContexto;
             _categoriaRepo = categoriaRepo;
+            _hospedeRepo = hospedeRepo;
         }
 
         public async Task<List<QuartoDto>> ObterTodos()
@@ -38,11 +40,24 @@ namespace HotelApp.Application.Services
 
             var categoriasPorId = categorias.ToDictionary(c => c.Id);
 
+            var reservas = await _reservaRepo.ListarReservasParaMapaAsync(hotelId.Value);
+
+            var reservasPorQuarto = reservas.ToLookup(r => r.QuartoId);
+
+            var titularIds = reservas
+                .SelectMany(reserva => reserva.Hospedes)
+                .Where(vinculo => vinculo.Titular)
+                .Select(vinculo => vinculo.HospedeId)
+                .Distinct()
+                .ToList();
+
+            var titulares = titularIds.Count == 0 ? [] : await _hospedeRepo.ObterPorIdsAsync(titularIds, hotelId.Value);
+
+            var titularesPorId = titulares.ToDictionary(hospede => hospede.Id);
+
             foreach (var quarto in quartos)
             {
-                var reservas = await _reservaRepo.ObterReservasPorQuartoAsync(quarto.Id, hotelId.Value);
-
-                var reservasFiltradas = reservas.Where(r => r.Status == ReservaStatus.CheckIn || r.Status == ReservaStatus.Confirmada);
+                var reservasDoQuarto = reservasPorQuarto[quarto.Id];
 
                 var categoria = categoriasPorId[quarto.CategoriaQuartoId];
 
@@ -50,14 +65,26 @@ namespace HotelApp.Application.Services
                 {
                     numero = quarto.Numero,
                     tipo = categoria.Nome,
-                    ReservaList = reservasFiltradas.Select(r => new ReservaDto
+                    ReservaList = reservasDoQuarto.Select(r =>
                     {
-                        Id = r.Id,
-                        CheckIn = r.CheckIn,
-                        CheckOut = r.CheckOut,
-                        NomeDoHospede = r.NomeDoHospede,
-                        QuartoId = r.QuartoId,
-                        Status = r.Status.ToString(),
+                        var vinculoTitular = r.Hospedes.FirstOrDefault(v => v.Titular);
+                        var nomeDoHospede = r.NomeDoHospede;
+
+                        if (vinculoTitular is not null &&
+                            titularesPorId.TryGetValue(vinculoTitular.HospedeId, out var titular))
+                        {
+                            nomeDoHospede = titular.Nome;
+                        }
+
+                        return new ReservaDto
+                        {
+                            Id = r.Id,
+                            CheckIn = r.CheckIn,
+                            CheckOut = r.CheckOut,
+                            NomeDoHospede = nomeDoHospede,
+                            QuartoId = r.QuartoId,
+                            Status = r.Status.ToString(),
+                        };
                     }).ToList()
                 });
             }
