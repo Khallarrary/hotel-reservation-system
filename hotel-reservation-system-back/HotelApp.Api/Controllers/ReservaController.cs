@@ -72,9 +72,10 @@ namespace HotelApp.Api.Controllers
         [Authorize]
         [HttpPatch("{id:int}/observacao")]
         public async Task<ActionResult<ObservacaoReservaDto>> AtualizarObservacao(
-            int id, [FromBody] ObservacaoReservaDto request)
+            int id, [FromBody] AtualizarObservacaoReservaDto request)
         {
-            var observacao = await _service.AtualizarObservacaoAsync(id, request.Observacao);
+            var observacao = await _service.AtualizarObservacaoAsync(
+                id, request.ObservacaoOriginal, request.Observacao);
             return Ok(new ObservacaoReservaDto(observacao));
         }
 

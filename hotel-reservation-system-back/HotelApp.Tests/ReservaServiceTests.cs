@@ -586,14 +586,14 @@ public class ReservaServiceTests
         var reserva = CriarReserva(25, 1);
         var service = CriarServiceParaObservacao(reserva);
 
-        var observacao = await service.AtualizarObservacaoAsync(reserva.Id, "  Chega tarde.\nPreparar berco.  ");
+        var observacao = await service.AtualizarObservacaoAsync(reserva.Id, null, "  Chega tarde.\nPreparar berco.  ");
         var detalhe = await service.ObterReservaPorId(reserva.Id);
 
         observacao.Should().Be("Chega tarde.\nPreparar berco.");
         detalhe.Observacao.Should().Be(observacao);
         reserva.Status.Should().Be(ReservaStatus.Confirmada);
 
-        (await service.AtualizarObservacaoAsync(reserva.Id, " \t ")).Should().BeNull();
+        (await service.AtualizarObservacaoAsync(reserva.Id, observacao, " \t ")).Should().BeNull();
         (await service.ObterReservaPorId(reserva.Id)).Observacao.Should().BeNull();
     }
 
@@ -605,7 +605,7 @@ public class ReservaServiceTests
     {
         var reserva = CriarReserva(25, 1);
         var service = CriarServiceParaObservacao(reserva);
-        await service.AtualizarObservacaoAsync(reserva.Id, "Nota original");
+        await service.AtualizarObservacaoAsync(reserva.Id, null, "Nota original");
 
         if (status == ReservaStatus.Cancelada)
         {
@@ -622,11 +622,11 @@ public class ReservaServiceTests
 
         if (status == ReservaStatus.CheckIn)
         {
-            (await service.AtualizarObservacaoAsync(reserva.Id, "Nova nota")).Should().Be("Nova nota");
+            (await service.AtualizarObservacaoAsync(reserva.Id, "Nota original", "Nova nota")).Should().Be("Nova nota");
         }
         else
         {
-            Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, "Nova nota");
+            Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, "Nota original", "Nova nota");
             await acao.Should().ThrowAsync<ConflictException>();
             reserva.Observacao.Should().Be("Nota original");
         }
@@ -637,7 +637,7 @@ public class ReservaServiceTests
     {
         var reserva = CriarReserva(25, 2);
         var service = CriarServiceParaObservacao(reserva);
-        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, "Nova nota");
+        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, null, "Nova nota");
 
         await acao.Should().ThrowAsync<NotFoundException>();
         reserva.Observacao.Should().BeNull();
@@ -649,10 +649,25 @@ public class ReservaServiceTests
         var reserva = CriarReserva(25, 1);
         var service = CriarServiceParaObservacao(reserva);
         var texto = new string('x', Reserva.TamanhoMaximoObservacao + 1);
-        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, texto);
+        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, null, texto);
 
         await acao.Should().ThrowAsync<ArgumentException>();
         reserva.Observacao.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Nao_Deve_Sobrescrever_Observacao_Quando_Texto_Original_Ficou_Desatualizado()
+    {
+        var reserva = CriarReserva(25, 1);
+        var service = CriarServiceParaObservacao(reserva);
+        var original = (await service.ObterReservaPorId(reserva.Id)).Observacao;
+        await service.AtualizarObservacaoAsync(reserva.Id, original, "Primeira alteracao");
+
+        Func<Task> acao = () => service.AtualizarObservacaoAsync(reserva.Id, original, "Segunda alteracao");
+
+        await acao.Should().ThrowAsync<ConflictException>()
+            .WithMessage("A observação foi alterada em outra sessão.");
+        reserva.Observacao.Should().Be("Primeira alteracao");
     }
 
     [Fact]
@@ -1096,10 +1111,12 @@ public class ReservaServiceTests
             return Task.CompletedTask;
         }
 
-        public async Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacao)
+        public async Task<int> AtualizarObservacaoAsync(
+            int id, int hotelId, string? observacaoOriginal, string? observacao)
         {
             var reserva = await ObterReservaPorIdAsync(id, hotelId);
-            if (reserva?.Status is not (ReservaStatus.Confirmada or ReservaStatus.CheckIn))
+            if (reserva?.Status is not (ReservaStatus.Confirmada or ReservaStatus.CheckIn) ||
+                reserva.Observacao != observacaoOriginal)
             {
                 return 0;
             }

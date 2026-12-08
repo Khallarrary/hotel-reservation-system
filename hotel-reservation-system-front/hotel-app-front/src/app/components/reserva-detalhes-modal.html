@@ -185,17 +185,27 @@
 
           <form *ngIf="rascunhoObservacao !== null; else observacaoSomenteLeitura"
                 class="hospede-edicao" (ngSubmit)="salvarObservacao()">
+            <div *ngIf="observacaoRevisada" class="observacao-versao">
+              <span>Observação atual</span>
+              <p class="observacao-texto">{{ reserva.observacao || 'Sem observações.' }}</p>
+            </div>
             <textarea class="observacao-campo" name="observacaoReserva"
                       aria-labelledby="titulo-observacao-reserva"
                       rows="3" maxlength="1000"
-                      [(ngModel)]="rascunhoObservacao" [disabled]="salvandoObservacao()"></textarea>
+                      [(ngModel)]="rascunhoObservacao" [disabled]="observacaoEmRequisicao"></textarea>
             <p *ngIf="erroObservacao" class="hospede-edicao-erro" role="alert">{{ erroObservacao }}</p>
+            <div *ngIf="conflitoObservacao" class="observacao-versao">
+              <button type="button" class="btn-editar-hospede" [disabled]="observacaoEmRequisicao"
+                      (click)="revisarObservacaoAtual()">
+                {{ recarregandoObservacao() ? 'Carregando...' : 'Ver observação atual' }}
+              </button>
+            </div>
             <div class="hospede-edicao-acoes">
-              <button type="button" (click)="cancelarEdicaoObservacao()" [disabled]="salvandoObservacao()">
+              <button type="button" (click)="cancelarEdicaoObservacao()" [disabled]="observacaoEmRequisicao">
                 Cancelar edição
               </button>
-              <button type="submit" [disabled]="salvandoObservacao()">
-                {{ salvandoObservacao() ? 'Salvando...' : 'Salvar observação' }}
+              <button type="submit" [disabled]="observacaoEmRequisicao || conflitoObservacao || !podeEditarObservacao">
+                {{ salvandoObservacao() ? 'Salvando...' : (observacaoRevisada ? 'Salvar meu texto' : 'Salvar observação') }}
               </button>
             </div>
           </form>

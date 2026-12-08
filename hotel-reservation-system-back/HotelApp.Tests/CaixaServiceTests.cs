@@ -398,7 +398,7 @@ public class CaixaServiceTests
         public Task<List<Reserva>> ListarReservasParaMapaAsync(int hotelId) =>
             Task.FromResult(new List<Reserva>());
 
-        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacao) =>
+        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacaoOriginal, string? observacao) =>
             throw new NotSupportedException();
 
         public Task AdicionarReservaAsync(Reserva reserva)

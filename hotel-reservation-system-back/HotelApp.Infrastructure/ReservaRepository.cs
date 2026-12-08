@@ -78,9 +78,9 @@ namespace HotelApp.Infrastructure
             await _context.SaveChangesAsync();
         }
 
-        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacao) =>
+        public Task<int> AtualizarObservacaoAsync(int id, int hotelId, string? observacaoOriginal, string? observacao) =>
             _context.Reservas
-                .Where(r => r.Id == id && r.HotelId == hotelId &&
+                .Where(r => r.Id == id && r.HotelId == hotelId && r.Observacao == observacaoOriginal &&
                     (r.Status == ReservaStatus.Confirmada || r.Status == ReservaStatus.CheckIn))
                 .ExecuteUpdateAsync(set => set.SetProperty(r => r.Observacao, observacao));
 

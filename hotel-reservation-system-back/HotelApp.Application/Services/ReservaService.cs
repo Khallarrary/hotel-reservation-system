@@ -407,7 +407,7 @@ public class ReservaService
         await _repo.DeletarReservaAsync(reserva);
     }
 
-    public async Task<string?> AtualizarObservacaoAsync(int id, string? observacao)
+    public async Task<string?> AtualizarObservacaoAsync(int id, string? observacaoOriginal, string? observacao)
     {
         var hotelId = _hotelContexto.ObterHotelId()
             ?? throw new ForbiddenException("Hotel não encontrado.");
@@ -418,17 +418,20 @@ public class ReservaService
             throw new ArgumentException($"A observação deve ter no máximo {Reserva.TamanhoMaximoObservacao} caracteres.");
         }
 
-        if (await _repo.AtualizarObservacaoAsync(id, hotelId, texto) > 0)
+        if (await _repo.AtualizarObservacaoAsync(id, hotelId, observacaoOriginal, texto) > 0)
         {
             return texto;
         }
 
-        if (await _repo.ObterReservaPorIdAsync(id, hotelId) is null)
+        var reserva = await _repo.ObterReservaPorIdAsync(id, hotelId)
+            ?? throw new NotFoundException("Reserva não encontrada.");
+
+        if (reserva.Status is not (ReservaStatus.Confirmada or ReservaStatus.CheckIn))
         {
-            throw new NotFoundException("Reserva não encontrada.");
+            throw new ConflictException("Não é possível editar observações de uma reserva encerrada ou cancelada.");
         }
 
-        throw new ConflictException("Não é possível editar observações de uma reserva encerrada ou cancelada.");
+        throw new ConflictException("A observação foi alterada em outra sessão.");
     }
 
     public async Task RealizarCheckIn(int id)

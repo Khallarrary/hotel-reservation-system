@@ -382,8 +382,12 @@
   overflow-wrap: anywhere;
 }
 
+.observacao-versao,
 .observacao-campo {
   grid-column: 1 / -1;
+}
+
+.observacao-campo {
   resize: vertical;
 }
 

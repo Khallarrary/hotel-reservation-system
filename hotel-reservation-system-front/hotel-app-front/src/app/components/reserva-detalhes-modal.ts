@@ -27,9 +27,13 @@ export class ReservaDetalhes {
     salvandoHospede = false;
     erroEdicaoHospede = '';
 
+    private observacaoOriginal: string | null = null;
     rascunhoObservacao: string | null = null;
     readonly salvandoObservacao = signal(false);
+    readonly recarregandoObservacao = signal(false);
     erroObservacao = '';
+    conflitoObservacao = false;
+    observacaoRevisada = false;
 
     @Input() reserva: Reserva | null = null
     @Output() fechar = new EventEmitter<void>();
@@ -49,6 +53,10 @@ export class ReservaDetalhes {
 
     get podeEditarObservacao(): boolean {
         return this.reserva?.status === 'Confirmada' || this.reserva?.status === 'CheckIn';
+    }
+
+    get observacaoEmRequisicao(): boolean {
+        return this.salvandoObservacao() || this.recarregandoObservacao();
     }
 
     alternarHospede(hospedeId: number): void {
@@ -217,29 +225,59 @@ export class ReservaDetalhes {
             return;
         }
 
-        this.rascunhoObservacao = this.reserva?.observacao ?? '';
+        this.observacaoOriginal = this.reserva?.observacao ?? null;
+        this.rascunhoObservacao = this.observacaoOriginal ?? '';
         this.erroObservacao = '';
+        this.conflitoObservacao = false;
+        this.observacaoRevisada = false;
     }
 
     cancelarEdicaoObservacao(): void {
-        if (!this.salvandoObservacao()) {
+        if (!this.observacaoEmRequisicao) {
             this.rascunhoObservacao = null;
             this.erroObservacao = '';
         }
+    }
+
+    revisarObservacaoAtual(): void {
+        const reserva = this.reserva;
+        if (!reserva || !this.conflitoObservacao || this.observacaoEmRequisicao) {
+            return;
+        }
+
+        this.recarregandoObservacao.set(true);
+        this.reservaService.obterPorId(reserva.id)
+            .pipe(finalize(() => this.recarregandoObservacao.set(false)))
+            .subscribe({
+                next: detalhes => {
+                    this.observacaoOriginal = detalhes.observacao ?? null;
+                    reserva.observacao = this.observacaoOriginal;
+                    reserva.status = detalhes.status;
+                    this.conflitoObservacao = false;
+                    this.observacaoRevisada = true;
+                    this.erroObservacao = this.podeEditarObservacao
+                        ? ''
+                        : 'Esta reserva não permite mais editar a observação.';
+                },
+                error: () => {
+                    this.erroObservacao = 'Não foi possível carregar a observação atual.';
+                }
+            });
     }
 
     salvarObservacao(): void {
         const reserva = this.reserva;
         const rascunho = this.rascunhoObservacao;
 
-        if (!reserva || rascunho === null || !this.podeEditarObservacao || this.salvandoObservacao()) {
+        if (!reserva || rascunho === null || !this.podeEditarObservacao ||
+            this.conflitoObservacao || this.observacaoEmRequisicao) {
             return;
         }
 
         this.salvandoObservacao.set(true);
         this.erroObservacao = '';
 
-        this.reservaService.atualizarObservacao(reserva.id, rascunho)
+        this.reservaService.atualizarObservacao(reserva.id, this.observacaoOriginal, rascunho)
             .pipe(finalize(() => this.salvandoObservacao.set(false)))
             .subscribe({
                 next: ({ observacao }) => {
@@ -247,6 +285,8 @@ export class ReservaDetalhes {
                     this.rascunhoObservacao = null;
                 },
                 error: err => {
+                    this.conflitoObservacao = err.status === 409;
+                    this.observacaoRevisada = false;
                     this.erroObservacao = err.error?.message || 'Não foi possível salvar a observação.';
                 }
             });

@@ -15,6 +15,8 @@ RUN dotnet publish "HotelApp.Api/HotelApp.Api.csproj" -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
+ARG HOTELAPP_REVISION
+ENV HOTELAPP_REVISION=${HOTELAPP_REVISION}
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 USER $APP_UID

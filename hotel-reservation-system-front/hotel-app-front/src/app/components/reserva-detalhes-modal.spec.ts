@@ -8,6 +8,7 @@ describe('ReservaDetalhes', () => {
   let component: ReservaDetalhes;
   let respostaPut: Subject<Hospede>;
   let respostaObservacao: Subject<ObservacaoReserva>;
+  let respostaDetalhe: Subject<Reserva>;
 
   const criarHospede = (id: number, nome: string): ReservaHospedeDetalhe => ({
     id,
@@ -22,11 +23,13 @@ describe('ReservaDetalhes', () => {
   beforeEach(() => {
     respostaPut = new Subject<Hospede>();
     respostaObservacao = new Subject<ObservacaoReserva>();
+    respostaDetalhe = new Subject<Reserva>();
     const hospedeService: Pick<HospedeService, 'atualizar'> = {
       atualizar: () => respostaPut.asObservable(),
     };
-    const reservaService: Pick<ReservaService, 'atualizarObservacao'> = {
+    const reservaService: Pick<ReservaService, 'atualizarObservacao' | 'obterPorId'> = {
       atualizarObservacao: () => respostaObservacao.asObservable(),
+      obterPorId: () => respostaDetalhe.asObservable(),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -60,7 +63,7 @@ describe('ReservaDetalhes', () => {
     component.cancelarEdicaoObservacao();
     component.salvarObservacao();
 
-    expect(salvar).toHaveBeenCalledExactlyOnceWith(reserva.id, '  Chega tarde.  ');
+    expect(salvar).toHaveBeenCalledExactlyOnceWith(reserva.id, 'Nota anterior', '  Chega tarde.  ');
     expect(component.edicaoAtiva).toBe(true);
     respostaObservacao.next({ observacao: 'Chega tarde.' });
     respostaObservacao.complete();
@@ -83,6 +86,40 @@ describe('ReservaDetalhes', () => {
     expect(component.rascunhoObservacao).toBe('Nova nota');
     expect(component.erroObservacao).toBe('Reserva encerrada');
     expect(reserva.observacao).toBe('Nota anterior');
+  });
+
+  it('preserva o rascunho no conflito e exige revisar a versao atual antes de salvar', () => {
+    const reserva = criarReserva();
+    reserva.observacao = null;
+    component.reserva = reserva;
+    const service = TestBed.inject(ReservaService);
+    const salvar = vi.spyOn(service, 'atualizarObservacao');
+    const buscar = vi.spyOn(service, 'obterPorId');
+
+    component.iniciarEdicaoObservacao();
+    component.rascunhoObservacao = 'Meu texto';
+    component.salvarObservacao();
+    respostaObservacao.error({ status: 409, error: { message: 'Observacao alterada' } });
+
+    component.salvarObservacao();
+    expect(salvar).toHaveBeenCalledExactlyOnceWith(reserva.id, null, 'Meu texto');
+    expect(component.conflitoObservacao).toBe(true);
+
+    component.revisarObservacaoAtual();
+    expect(buscar).toHaveBeenCalledExactlyOnceWith(reserva.id);
+    respostaDetalhe.next({ ...reserva, observacao: 'Nota de outra pessoa' });
+    respostaDetalhe.complete();
+    expect(component.rascunhoObservacao).toBe('Meu texto');
+    expect(component.observacaoRevisada).toBe(true);
+    expect(reserva.observacao).toBe('Nota de outra pessoa');
+    expect(salvar).toHaveBeenCalledTimes(1);
+
+    respostaObservacao = new Subject<ObservacaoReserva>();
+    component.salvarObservacao();
+    expect(salvar).toHaveBeenLastCalledWith(reserva.id, 'Nota de outra pessoa', 'Meu texto');
+    respostaObservacao.next({ observacao: 'Meu texto' });
+    respostaObservacao.complete();
+    expect(reserva.observacao).toBe('Meu texto');
   });
 
   it.each(['CheckOut', 'Cancelada'])('nao permite iniciar edicao da observacao em %s', status => {

@@ -381,9 +381,20 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
     Predicate = _ => false
 }).DisableHttpMetrics(); ;
 
+var revision = builder.Configuration["HOTELAPP_REVISION"];
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
-    Predicate = healthCheck => healthCheck.Tags.Contains("ready")
+    Predicate = healthCheck => healthCheck.Tags.Contains("ready"),
+    ResponseWriter = (context, report) =>
+    {
+        if (!string.IsNullOrEmpty(revision))
+        {
+            context.Response.Headers["X-HotelApp-Revision"] = revision;
+        }
+
+        context.Response.ContentType = "text/plain";
+        return context.Response.WriteAsync(report.Status.ToString());
+    }
 }).DisableHttpMetrics(); ;
 app.MapControllers();
 
