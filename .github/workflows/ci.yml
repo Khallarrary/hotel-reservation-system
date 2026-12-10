@@ -41,7 +41,7 @@ jobs:
 
     - name: Executar testes com cobertura
       run: >
-        dotnet test ./hotel-reservation-system-back/HotelApp.slnx
+        dotnet test ./hotel-reservation-system-back/HotelApp.Tests/HotelApp.Tests.csproj
         --configuration Release
         --no-build
         --collect:"XPlat Code Coverage"
@@ -169,6 +169,14 @@ jobs:
           dotnet ef database update \
             --project ./hotel-reservation-system-back/HotelApp.Infrastructure \
             --startup-project ./hotel-reservation-system-back/HotelApp.Api
+
+      - name: Executar testes de integração
+        env:
+          HOTELAPP_TEST_CONNECTION: ${{ env.HOTELAPP_CONNECTION }}
+        run: >
+          dotnet test ./hotel-reservation-system-back/HotelApp.IntegrationTests/HotelApp.IntegrationTests.csproj
+          --configuration Release
+          --no-restore
 
   migrate-database:
     needs: [backend, frontend, migration-check]
