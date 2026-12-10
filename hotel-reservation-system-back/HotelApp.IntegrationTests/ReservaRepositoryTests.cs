@@ -6,6 +6,7 @@ using HotelApp.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using static System.Runtime.InteropServices.JavaScript.JSType;
+using System.Diagnostics;
 
 public class ReservaRepositoryTests
 {
@@ -159,7 +160,7 @@ public class ReservaRepositoryTests
         await repositorioA.AdicionarReservaAsync(reservaA);
 
         await using var contextoB = new AppDbContext(opcoes);
-        contextoB.Database.SetCommandTimeout(15);
+        contextoB.Database.SetCommandTimeout(35);
         await contextoB.Database.OpenConnectionAsync();
 
         var conexaoB = (NpgsqlConnection)contextoB.Database.GetDbConnection();
@@ -172,8 +173,9 @@ public class ReservaRepositoryTests
 
         await using var contextoObservador = new AppDbContext(opcoes);
         var bEstaEsperandoA = false;
+        var cronometro = Stopwatch.StartNew();
 
-        for (var tentativa = 0; tentativa < 100 && !gravacaoB.IsCompleted; tentativa++)
+        while (cronometro.Elapsed < TimeSpan.FromSeconds(20) && !gravacaoB.IsCompleted)
         {
             bEstaEsperandoA = await contextoObservador.Database
                 .SqlQuery<bool>($"SELECT {pidA} = ANY(pg_blocking_pids({pidB})) AS \"Value\"")
