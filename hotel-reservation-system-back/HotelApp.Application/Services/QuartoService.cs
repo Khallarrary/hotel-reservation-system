@@ -234,7 +234,7 @@ namespace HotelApp.Application.Services
 
         }
 
-        public async Task<List<Quarto>> ListarDisponiveis(int categoriaQuartoId, DateTime checkin, DateTime checkout)
+        public async Task<DisponibilidadeCategoriaDto> ListarDisponiveis(int categoriaQuartoId, DateTime checkin, DateTime checkout)
         {
 
             var hotelId = _hotelContexto.ObterHotelId();
@@ -264,7 +264,16 @@ namespace HotelApp.Application.Services
             checkin = DateTime.SpecifyKind(checkin, DateTimeKind.Utc);
             checkout = DateTime.SpecifyKind(checkout, DateTimeKind.Utc);
 
-            return await _repo.ListarDisponiveisAsync(hotelId.Value, categoria.Id, checkin, checkout);
+            var lista = await _repo.ListarDisponiveisAsync(hotelId.Value, categoria.Id, checkin, checkout);
+
+            var quartosDisponiveis = lista.Select(q => new QuartoDisponivelDto
+            {
+                Id = q.Id,
+                Numero = q.Numero
+
+            }).ToList();
+
+            return new DisponibilidadeCategoriaDto { CategoriaQuartoId = categoria.Id, Quartos = quartosDisponiveis, QuantidadeDisponivel = quartosDisponiveis.Count }; 
         }
     }
 }
