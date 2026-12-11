@@ -233,5 +233,38 @@ namespace HotelApp.Application.Services
 
 
         }
+
+        public async Task<List<Quarto>> ListarDisponiveis(int categoriaQuartoId, DateTime checkin, DateTime checkout)
+        {
+
+            var hotelId = _hotelContexto.ObterHotelId();
+
+            if (!hotelId.HasValue)
+            {
+                throw new ForbiddenException("Hotel não encontrado");
+            }
+
+            if(checkout <= checkin)
+            {
+                throw new ArgumentException("Data de check-in deve ser menor que data de check-out.");
+            }
+
+            var categoria = await _categoriaRepo.ObterPorIdAsync(categoriaQuartoId, hotelId.Value);
+
+            if(categoria == null)
+            {
+                throw new NotFoundException("Categoria não encontrada");
+            }
+
+            if (!categoria.Ativa)
+            {
+                throw new ArgumentException("Categoria inativa");
+            }
+
+            checkin = DateTime.SpecifyKind(checkin, DateTimeKind.Utc);
+            checkout = DateTime.SpecifyKind(checkout, DateTimeKind.Utc);
+
+            return await _repo.ListarDisponiveisAsync(hotelId.Value, categoria.Id, checkin, checkout);
+        }
     }
 }

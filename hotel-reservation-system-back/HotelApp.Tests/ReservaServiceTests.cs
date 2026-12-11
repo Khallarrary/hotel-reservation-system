@@ -1176,6 +1176,9 @@ public class ReservaServiceTests
 
         public Task<List<Quarto>> ObterPorIdsAsync(List<int> ids, int hotelId) =>
             Task.FromResult(new List<Quarto>());
+
+        public Task<List<Quarto>> ListarDisponiveisAsync(int hotelId, int categoriaQuartoId, DateTime checkin, DateTime checkout) =>
+            throw new NotSupportedException();
     }
 
     private sealed class CategoriaQuartoRepositoryFake : ICategoriaQuartoRepository

@@ -298,6 +298,9 @@ public class QuartoServiceTests
         public Task<List<Quarto>> ObterPorIdsAsync(List<int> ids, int hotelId) =>
             Task.FromResult(_quartos.Where(q => ids.Contains(q.Id) && q.HotelId == hotelId).ToList());
 
+        public Task<List<Quarto>> ListarDisponiveisAsync(int hotelId, int categoriaQuartoId, DateTime checkin, DateTime checkout) =>
+            throw new NotSupportedException();
+
         public Task<bool> ExisteNumeroAsync(string numero, int hotelId) =>
             Task.FromResult(_quartos.Any(q => q.Numero == numero && q.HotelId == hotelId));
 

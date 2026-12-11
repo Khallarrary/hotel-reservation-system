@@ -5,29 +5,16 @@ using HotelApp.Domain;
 using HotelApp.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 using System.Diagnostics;
+using static HotelApp.IntegrationTests.BancoIntegracao;
 
+[Collection(Colecao)]
 public class ReservaRepositoryTests
 {
 
-    private static async Task<Hotel> CriarHotelAsync(AppDbContext contexto)
-    {
-        var documento = Random.Shared.NextInt64(10_000_000_000_000, 100_000_000_000_000).ToString();
-        var hotel = new Hotel("Hotel de Integração", documento, "America/Sao_Paulo");
-
-        contexto.Hoteis.Add(hotel);
-        await contexto.SaveChangesAsync();
-
-        return hotel;
-    }
-
     private static async Task<Quarto> CriarQuartoAsync(AppDbContext contexto, int hotelId)
     {
-        var categoriaQuarto = new CategoriaQuarto(hotelId, "Standard", null, 2, 2);
-
-        contexto.CategoriaQuartos.Add(categoriaQuarto);
-        await contexto.SaveChangesAsync();
+        var categoriaQuarto = await CriarCategoriaAsync(contexto, hotelId, "Standard");
 
         var quarto = new Quarto("101", categoriaQuarto.Id, hotelId);
 
@@ -35,25 +22,6 @@ public class ReservaRepositoryTests
         await contexto.SaveChangesAsync();
 
         return quarto;
-    }
-
-    private static async Task<DbContextOptions<AppDbContext>> PrepararBancoAsync()
-    {
-        var conexao = Environment.GetEnvironmentVariable("HOTELAPP_TEST_CONNECTION")
-            ?? throw new InvalidOperationException("Configure HOTELAPP_TEST_CONNECTION");
-
-        var opcoes = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(conexao)
-            .Options;
-
-        await using var contexto = new AppDbContext(opcoes);
-
-        await contexto.Database.MigrateAsync();
-
-        Assert.NotEmpty(await contexto.Database.GetAppliedMigrationsAsync());
-        Assert.Empty(await contexto.Database.GetPendingMigrationsAsync());
-
-        return opcoes;
     }
 
     [Fact]
