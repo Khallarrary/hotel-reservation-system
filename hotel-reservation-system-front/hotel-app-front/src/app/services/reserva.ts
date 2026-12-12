@@ -61,6 +61,13 @@ export interface ReservaPorNumero {
   hospedes: ReservaHospedePayload[];
 }
 
+export interface CriarReservaPorId {
+  checkIn: string;
+  checkOut: string;
+  quartoId: number;
+  hospedes: ReservaHospedePayload[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -135,6 +142,14 @@ listarPaginada(pagina: number, tamanhoPagina: number, filtros?: ReservaConsulta)
     }
 
   return this.http.get<ReservaPaginada>(`${this.apiUrl}/paginadas`, { params });
+}
+
+criarPorId(reservaPorId: CriarReservaPorId, chaveIdempotencia: string) {
+  return this.http.post(this.apiUrl, reservaPorId, {
+    headers: {
+      'Idempotency-Key': chaveIdempotencia
+    }
+  });
 }
   
 }

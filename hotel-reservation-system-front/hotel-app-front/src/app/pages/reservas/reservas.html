@@ -162,30 +162,48 @@
 
       <div class="reserva-dados">
         <label class="form-field">
-          <span>Quarto</span>
-          <input
-            type="text"
-            [(ngModel)]="novaReservaPorNumero.numeroDoQuarto"
-            name="numeroDoQuarto">
-        </label>
-        <label class="form-field">
           <span>Check-in</span>
           <input
             type="date"
-            [(ngModel)]="novaReservaPorNumero.checkIn"
+            [ngModel]="novaReservaPorNumero.checkIn"
+            (ngModelChange)="novaReservaPorNumero.checkIn = $event; consultarQuartosDisponiveis()"
             name="checkIn">
         </label>
         <label class="form-field">
           <span>Check-out</span>
           <input
             type="date"
-            [(ngModel)]="novaReservaPorNumero.checkOut"
+            [ngModel]="novaReservaPorNumero.checkOut"
+            (ngModelChange)="novaReservaPorNumero.checkOut = $event; consultarQuartosDisponiveis()"
             name="checkOut">
+        </label>
+        <label class="form-field">
+          <span>Categoria</span>
+          <select name="categoriaQuarto" 
+          [ngModel]="categoriaSelecionadaId" 
+          (ngModelChange)="categoriaSelecionadaId = $event; consultarQuartosDisponiveis()">
+            <option [ngValue]="null" disabled>Selecione uma categoria</option>
+            <option *ngFor="let categoria of categoriasAtivas" [ngValue]="categoria.id">
+              {{ categoria.nome }}
+            </option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Quarto</span>
+          <select
+            name="quartoId"
+            [(ngModel)]="quartoSelecionadoId"
+            [disabled]="quartosDisponiveis.length === 0">
+            <option [ngValue]="null" disabled>Selecione um quarto</option>
+            <option *ngFor="let quarto of quartosDisponiveis" [ngValue]="quarto.id">
+              {{ quarto.numero }}
+            </option>
+          </select>
         </label>
         <button
           type="button"
           class="btn-secondary btn-salvar-reserva"
-          (click)="criarReservaPorNumero()"
+          (click)="salvarReserva()"
           [disabled]="salvando">
           {{ salvando ? 'Salvando...' : 'Salvar reserva' }}
         </button>

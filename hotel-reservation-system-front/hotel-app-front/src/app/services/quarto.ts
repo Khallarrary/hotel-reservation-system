@@ -13,6 +13,17 @@ export interface QuartoGestao extends DadosQuarto {
   ativo: boolean;
 }
 
+export interface QuartoDisponivel {
+  id: number;
+  numero: string;
+}
+
+export interface DisponibilidadeCategoria {
+  categoriaQuartoId: number;
+  quantidadeDisponivel: number;
+  quartos: QuartoDisponivel[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -37,5 +48,9 @@ export class QuartoService {
 
   atualizar(id: number, quarto: DadosQuarto): Observable<void> {
     return this.http.put<void>(`${this.apiUrl}/${id}`, quarto);
+  }
+
+  listarDisponiveis(categoriaQuartoId: number, checkIn: string,  checkOut: string): Observable<DisponibilidadeCategoria>{
+      return this.http.get<DisponibilidadeCategoria>(`${this.apiUrl}/disponiveis`, {params: { categoriaQuartoId, checkIn, checkOut },});
   }
 }

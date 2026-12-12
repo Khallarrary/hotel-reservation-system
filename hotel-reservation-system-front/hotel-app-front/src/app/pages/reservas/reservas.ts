@@ -1,8 +1,9 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { ReservaService, Reserva, ReservaPorNumero } from '../../services/reserva';
-import { QuartoService } from '../../services/quarto';
+import { ReservaService, Reserva, ReservaPorNumero, CriarReservaPorId } from '../../services/reserva';
+import { QuartoDisponivel, QuartoService } from '../../services/quarto';
+import { CategoriaQuartoService, CategoriaQuarto } from '../../services/categoria-quarto'
 import { ReservaDetalhes } from '../../components/reserva-detalhes-modal'
 import { FormsModule } from '@angular/forms';
 import { ChangeDetectorRef } from '@angular/core';
@@ -39,7 +40,7 @@ export class ReservasComponent extends ReservaDetalhesBase implements OnInit
   
 
   constructor(reservaService: ReservaService, private quartoService: QuartoService,
-  cdr: ChangeDetectorRef, router: Router, private hospedeService: HospedeService){
+  cdr: ChangeDetectorRef, router: Router, private hospedeService: HospedeService, private categoriaQuartoService: CategoriaQuartoService){
     super(reservaService, router, cdr);
   }
 
@@ -166,7 +167,7 @@ novaReservaPorNumero: ReservaPorNumero = {
 
 
 
-criarReservaPorNumero() {
+salvarReserva() {
 
   this.chaveIdempotenciaReservaPorNumero ??= crypto.randomUUID();
 
@@ -182,9 +183,9 @@ criarReservaPorNumero() {
     return;
   }
 
-  this.novaReservaPorNumero.hospedes = this.hospedesSelecionados.map(hospede => ({
+  const hospedes = this.hospedesSelecionados.map(hospede => ({
     hospedeId: hospede.id,
-    titular: hospede.id === this.titularId
+    titular: hospede.id === this.titularId,
   }));
 
 
@@ -198,10 +199,21 @@ criarReservaPorNumero() {
     return
   }
 
-  if(!this.novaReservaPorNumero.numeroDoQuarto.trim()){
-    this.mostrarErro("Numero é obrigatório")
-    return
+  const quartoId = this.quartoSelecionadoId;
+
+  if (quartoId === null || !this.quartosDisponiveis.some(quarto => quarto.id === quartoId)) {
+    this.mostrarErro('Selecione um quarto disponível.');
+    return;
   }
+
+  const { checkIn, checkOut } = this.novaReservaPorNumero;
+
+    const payload: CriarReservaPorId = {
+      checkIn,
+      checkOut,
+      quartoId,
+      hospedes,
+    };
 
   if(this.salvando){
         return
@@ -209,7 +221,7 @@ criarReservaPorNumero() {
 
   this.salvando = true;
 
-  this.reservaService.criarPorNumero(this.novaReservaPorNumero, this.chaveIdempotenciaReservaPorNumero).subscribe({
+  this.reservaService.criarPorId(payload, this.chaveIdempotenciaReservaPorNumero).subscribe({
     next: () => {
 
       this.mostrarSucesso("Reserva criada com sucesso")
@@ -223,6 +235,10 @@ criarReservaPorNumero() {
         hospedes: [],
         numeroDoQuarto: ''
       };
+
+      this.categoriaSelecionadaId = null;
+      this.quartoSelecionadoId = null;
+      this.quartosDisponiveis = [];
       this.limparHospedesReserva();
       this.salvando = false;
       this.cdr.detectChanges();
@@ -248,19 +264,38 @@ getOffset(reserva: any): number {
 
 mostrarFormReserva: boolean = false;
 
+categoriasAtivas: CategoriaQuarto[] = []
+categoriaSelecionadaId: number | null = null
+
 alterarFormularioReserva() {
+  
   this.mostrarFormReserva = !this.mostrarFormReserva;
 
   if (!this.mostrarFormReserva) {
     this.chaveIdempotenciaReservaPorNumero = null;
+    this.categoriaSelecionadaId = null;
+    this.quartoSelecionadoId = null;
+    this.ultimaConsultaId++;
+    this.quartosDisponiveis = [];
 
     this.novaReservaPorNumero = {
       checkIn: '',
       checkOut: '',
       hospedes: [],
-      numeroDoQuarto: ''
+      numeroDoQuarto: ''        
     };
+    
     this.limparHospedesReserva();
+  } else {
+
+    this.categoriaQuartoService.listarAtivas().subscribe({ 
+    next: (resposta) => {
+      this.categoriasAtivas = resposta;
+      this.cdr.detectChanges();
+           
+    }
+
+  })
   }
 }
 
@@ -352,6 +387,43 @@ criarHospede() {
     }
   });
 }
+
+
+consultarQuartosDisponiveis(): void {
+    const consultaId = ++this.ultimaConsultaId;
+    const { checkIn, checkOut } = this.novaReservaPorNumero;
+    const categoriaId = this.categoriaSelecionadaId;
+
+    this.quartoSelecionadoId = null;
+    this.quartosDisponiveis = [];
+    
+
+    if (categoriaId === null || !checkIn || !checkOut || checkOut <= checkIn) { return; }
+
+    this.quartoService.listarDisponiveis(categoriaId, checkIn, checkOut).subscribe ({
+      next: resposta => {
+        if(consultaId !== this.ultimaConsultaId) return;
+
+        this.quartosDisponiveis = resposta.quartos;
+        
+        this.cdr.detectChanges();
+        
+       
+      }, 
+        error: () => {
+          if(consultaId !== this.ultimaConsultaId) return;
+
+          this.mostrarErro('Não foi possível consultar os quartos disponiveis.')
+        }
+    })
+
+}
+
+private ultimaConsultaId = 0;
+
+quartosDisponiveis: QuartoDisponivel[] = []
+
+quartoSelecionadoId: number | null = null
 
 cancelarCadastroHospede() {
   this.mostrarCadastroHospede = false;
