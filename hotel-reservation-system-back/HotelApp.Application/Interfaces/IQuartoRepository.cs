@@ -16,7 +16,7 @@ namespace HotelApp.Application.Interfaces
         Task<bool> ExisteNumeroAsync(string numero, int hotelId);
         Task<Quarto?> ObterPorNumeroAsync(string numero, int hotelId);
         Task<List<Quarto>> ObterPorIdsAsync(List<int> ids, int hotelId);
+        Task<List<Quarto>> ListarDisponiveisAsync(int hotelId, int categoriaQuartoId, DateTime checkin, DateTime checkout);
 
-
-    }
+     }
 }

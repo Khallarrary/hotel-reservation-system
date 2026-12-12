@@ -65,13 +65,18 @@ namespace HotelApp.Api.Handlers
             ? "Ocorreu um erro interno. Informe o TraceId ao suporte."
             : exception.Message;
 
-            await httpContext.Response.WriteAsJsonAsync(
-                new
-                {
-                    message,
-                    traceId 
-                },
-            cancellationToken);
+            var resposta = new Dictionary<string, string>
+            {
+                ["message"] = message,
+                ["traceId"] = traceId
+            };
+
+            if (exception is QuartoIndisponivelException)
+            {
+                resposta["code"] = "quarto_indisponivel";
+            }
+
+            await httpContext.Response.WriteAsJsonAsync(resposta, cancellationToken);
 
 
             return true;

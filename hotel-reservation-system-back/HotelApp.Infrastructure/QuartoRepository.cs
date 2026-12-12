@@ -82,5 +82,12 @@ namespace HotelApp.Infrastructure
                 .ToListAsync();
         }
 
+        public async Task<List<Quarto>> ListarDisponiveisAsync(int hotelId, int categoriaQuartoId, DateTime checkin, DateTime checkout)
+        {
+            return await _context.Quartos.AsNoTracking().Where(q => q.HotelId == hotelId && q.CategoriaQuartoId == categoriaQuartoId && q.Ativo)
+                .Where(q => !_context.Reservas.Any(r => r.HotelId == hotelId && r.QuartoId == q.Id && (r.Status == ReservaStatus.Confirmada || r.Status == ReservaStatus.CheckIn) && r.CheckIn < checkout && r.CheckOut > checkin)).ToListAsync();
+
+        }
+
     }
 }

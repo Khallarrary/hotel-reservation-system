@@ -13,14 +13,18 @@ namespace HotelApp.Application.Services
         private readonly IHotelContexto _hotelContexto;
         private readonly ICategoriaQuartoRepository _categoriaRepo;
         private readonly IHospedeRepository _hospedeRepo;
+        private readonly IHotelRepository _hotelRepo;
+        private readonly IRelogioHotel _relogioHotel;
 
-        public QuartoService(IQuartoRepository repo, IReservaRepository reservaRepo, IHotelContexto hotelContexto, ICategoriaQuartoRepository categoriaRepo, IHospedeRepository hospedeRepo)
+        public QuartoService(IQuartoRepository repo, IReservaRepository reservaRepo, IHotelContexto hotelContexto, ICategoriaQuartoRepository categoriaRepo, IHospedeRepository hospedeRepo, IHotelRepository hotelRepo, IRelogioHotel relogioRepo)
         {
             _repo = repo;
             _reservaRepo = reservaRepo;
             _hotelContexto = hotelContexto;
             _categoriaRepo = categoriaRepo;
             _hospedeRepo = hospedeRepo;
+            _hotelRepo = hotelRepo;
+            _relogioHotel = relogioRepo;
         }
 
         public async Task<List<QuartoDto>> ObterTodos()
@@ -232,6 +236,63 @@ namespace HotelApp.Application.Services
             await RemoverPorId(quarto.Id);
 
 
+        }
+
+        public async Task<DisponibilidadeCategoriaDto> ListarDisponiveis(int categoriaQuartoId, DateTime checkin, DateTime checkout)
+        {
+
+            var hotelId = _hotelContexto.ObterHotelId();
+
+            if (!hotelId.HasValue)
+            {
+                throw new ForbiddenException("Hotel não encontrado");
+            }
+
+            if(checkout <= checkin)
+            {
+                throw new ArgumentException("Data de check-in deve ser menor que data de check-out.");
+            }
+
+            var hotel = await _hotelRepo.ObterPorIdAsync(hotelId.Value)
+                ?? throw new ForbiddenException("Hotel não encontrado.");
+
+            var hojeNoHotel = _relogioHotel.ObterDataAtual(hotel.FusoHorario);
+
+            if (DateOnly.FromDateTime(checkin) < hojeNoHotel)
+            {
+                throw new ArgumentException("A data de check-in não pode estar no passado.");
+            }
+
+            if ((checkout.Date - checkin.Date).TotalDays > 30)
+            {
+                throw new ArgumentException("Reserva não pode ultrapassar 30 dias.");
+            }
+
+            var categoria = await _categoriaRepo.ObterPorIdAsync(categoriaQuartoId, hotelId.Value);
+
+            if(categoria == null)
+            {
+                throw new NotFoundException("Categoria não encontrada");
+            }
+
+            if (!categoria.Ativa)
+            {
+                throw new ArgumentException("Categoria inativa");
+            }
+
+            checkin = DateTime.SpecifyKind(checkin, DateTimeKind.Utc);
+            checkout = DateTime.SpecifyKind(checkout, DateTimeKind.Utc);
+
+            var lista = await _repo.ListarDisponiveisAsync(hotelId.Value, categoria.Id, checkin, checkout);
+
+            var quartosDisponiveis = lista.Select(q => new QuartoDisponivelDto
+            {
+                Id = q.Id,
+                Numero = q.Numero
+
+            }).ToList();
+
+            return new DisponibilidadeCategoriaDto { CategoriaQuartoId = categoria.Id, Quartos = quartosDisponiveis, QuantidadeDisponivel = quartosDisponiveis.Count }; 
         }
     }
 }

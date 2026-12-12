@@ -2,6 +2,7 @@
 using HotelApp.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 
 namespace HotelApp.Api.Controllers
@@ -95,5 +96,15 @@ namespace HotelApp.Api.Controllers
             await _service.RemoverPorNumero(numero);
             return NoContent();
         }
+
+        [Authorize]
+        [HttpGet("disponiveis")]
+        public async Task<IActionResult> QuartosDisponiveis([FromQuery, BindRequired] int categoriaQuartoId, [FromQuery, BindRequired] DateOnly checkIn, [FromQuery, BindRequired] DateOnly checkOut)
+        {
+            var resultado = await _service.ListarDisponiveis(categoriaQuartoId, checkIn.ToDateTime(TimeOnly.MinValue), checkOut.ToDateTime(TimeOnly.MinValue));
+            return Ok(resultado);
+        }
+
+
     }
 }

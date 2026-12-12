@@ -927,7 +927,7 @@ public class ReservaServiceTests
         public int? ObterHotelId() => _hotelId;
     }
 
-    private class RelogioHotelFake : IRelogioHotel
+    internal class RelogioHotelFake : IRelogioHotel
     {
         private readonly DateOnly _dataAtual;
 
@@ -939,7 +939,7 @@ public class ReservaServiceTests
         public DateOnly ObterDataAtual(string fusoHorario) => _dataAtual;
     }
 
-    private class HotelRepositoryFake : IHotelRepository
+    internal class HotelRepositoryFake : IHotelRepository
     {
         private readonly int _hotelId;
         private readonly Hotel _hotel = new(
@@ -1176,6 +1176,9 @@ public class ReservaServiceTests
 
         public Task<List<Quarto>> ObterPorIdsAsync(List<int> ids, int hotelId) =>
             Task.FromResult(new List<Quarto>());
+
+        public Task<List<Quarto>> ListarDisponiveisAsync(int hotelId, int categoriaQuartoId, DateTime checkin, DateTime checkout) =>
+            throw new NotSupportedException();
     }
 
     private sealed class CategoriaQuartoRepositoryFake : ICategoriaQuartoRepository

@@ -233,26 +233,29 @@ public class QuartoServiceTests
         repository.AlteracoesSalvas.Should().Be(0);
     }
 
-    private static Quarto CriarQuarto(int id, string numero, int hotelId = HotelId, int categoriaId = CategoriaId)
+    internal static Quarto CriarQuarto(int id, string numero, int hotelId = HotelId, int categoriaId = CategoriaId)
     {
         var quarto = new Quarto(numero, categoriaId, hotelId);
         typeof(Quarto).GetProperty(nameof(Quarto.Id))!.SetValue(quarto, id);
         return quarto;
     }
 
-    private static QuartoService CriarService(
+    internal static QuartoService CriarService(
         QuartoRepositoryFake repository,
         CategoriaQuarto categoria,
         List<Reserva>? reservas = null,
-        List<Hospede>? hospedes = null) =>
+        List<Hospede>? hospedes = null,
+        IHotelContexto? hotelContexto = null) =>
         new(
             repository,
             new ReservaRepositoryFake(reservas ?? []),
-            new HotelContextoFake(HotelId),
+            hotelContexto ?? new HotelContextoFake(HotelId),
             new CategoriaQuartoRepositoryFake(categoria),
-            new HospedeRepositoryFake(hospedes ?? []));
+            new HospedeRepositoryFake(hospedes ?? []),
+            new ReservaServiceTests.HotelRepositoryFake(categoria.HotelId),
+            new ReservaServiceTests.RelogioHotelFake(DataAtual));
 
-    private static CategoriaQuarto CriarCategoria(int hotelId = HotelId)
+    internal static CategoriaQuarto CriarCategoria(int hotelId = HotelId)
     {
         var categoria = new CategoriaQuarto(hotelId, "Luxo", null, 2, 2);
         typeof(CategoriaQuarto)
@@ -273,10 +276,11 @@ public class QuartoServiceTests
         public int? ObterHotelId() => _hotelId;
     }
 
-    private sealed class QuartoRepositoryFake : IQuartoRepository
+    internal sealed class QuartoRepositoryFake : IQuartoRepository
     {
         private readonly List<Quarto> _quartos;
         public int AlteracoesSalvas { get; private set; }
+        public (int HotelId, int CategoriaId, DateTime CheckIn, DateTime CheckOut)? ConsultaDisponibilidade { get; private set; }
 
         public QuartoRepositoryFake(params Quarto[] quartos)
         {
@@ -297,6 +301,14 @@ public class QuartoServiceTests
 
         public Task<List<Quarto>> ObterPorIdsAsync(List<int> ids, int hotelId) =>
             Task.FromResult(_quartos.Where(q => ids.Contains(q.Id) && q.HotelId == hotelId).ToList());
+
+        public Task<List<Quarto>> ListarDisponiveisAsync(int hotelId, int categoriaQuartoId, DateTime checkin, DateTime checkout)
+        {
+            ConsultaDisponibilidade = (hotelId, categoriaQuartoId, checkin, checkout);
+            return Task.FromResult(_quartos
+                .Where(q => q.HotelId == hotelId && q.CategoriaQuartoId == categoriaQuartoId && q.Ativo)
+                .ToList());
+        }
 
         public Task<bool> ExisteNumeroAsync(string numero, int hotelId) =>
             Task.FromResult(_quartos.Any(q => q.Numero == numero && q.HotelId == hotelId));

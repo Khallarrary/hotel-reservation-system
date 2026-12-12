@@ -34,4 +34,8 @@ export class CategoriaQuartoService {
   atualizar(id: number, dados: DadosCategoriaQuarto): Observable<void> {
     return this.http.put<void>(`${this.apiUrl}/${id}`, dados);
   }
+
+  listarAtivas(): Observable<CategoriaQuarto[]>{
+    return this.http.get<CategoriaQuarto[]>(`${this.apiUrl}/ativas`)
+  }
 }
