@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { ReservaService, Reserva, ReservaPorNumero, CriarReservaPorId } from '../../services/reserva';
 import { QuartoDisponivel, QuartoService } from '../../services/quarto';
@@ -244,10 +245,16 @@ salvarReserva() {
       this.cdr.detectChanges();
       this.chaveIdempotenciaReservaPorNumero = null;
     },
-    error: (err) => {
-      console.log(err);
-      this.mostrarErro(err.error?.message || "Erro ao criar reserva");
+    error: (err: HttpErrorResponse) => {
       this.salvando = false;
+
+      if (err.status === 409 && err.error?.code === 'quarto_indisponivel') {
+        this.mostrarErro('O quarto não está mais disponível. Selecione outro quarto.');
+        this.consultarQuartosDisponiveis();
+      } else {
+        this.mostrarErro(err.error?.message || 'Erro ao criar reserva');
+      }
+
       this.cdr.detectChanges();
     }
   });
@@ -266,9 +273,11 @@ mostrarFormReserva: boolean = false;
 
 categoriasAtivas: CategoriaQuarto[] = []
 categoriaSelecionadaId: number | null = null
+private ultimaConsultaCategoriasId = 0;
 
 alterarFormularioReserva() {
-  
+  if (this.salvando) return;
+  const consultaCategoriasId = ++this.ultimaConsultaCategoriasId;
   this.mostrarFormReserva = !this.mostrarFormReserva;
 
   if (!this.mostrarFormReserva) {
@@ -287,15 +296,21 @@ alterarFormularioReserva() {
     
     this.limparHospedesReserva();
   } else {
+    this.categoriasAtivas = [];
+    this.categoriaQuartoService.listarAtivas().subscribe({
+      next: (resposta) => {
+        if (consultaCategoriasId !== this.ultimaConsultaCategoriasId) return;
 
-    this.categoriaQuartoService.listarAtivas().subscribe({ 
-    next: (resposta) => {
-      this.categoriasAtivas = resposta;
-      this.cdr.detectChanges();
-           
-    }
+        this.categoriasAtivas = resposta;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        if (consultaCategoriasId !== this.ultimaConsultaCategoriasId) return;
 
-  })
+        this.mostrarErro('Não foi possível carregar as categorias. Feche e reabra o formulário para tentar novamente.');
+        this.cdr.detectChanges();
+      },
+    });
   }
 }
 

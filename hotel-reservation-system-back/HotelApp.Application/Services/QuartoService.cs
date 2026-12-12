@@ -13,14 +13,18 @@ namespace HotelApp.Application.Services
         private readonly IHotelContexto _hotelContexto;
         private readonly ICategoriaQuartoRepository _categoriaRepo;
         private readonly IHospedeRepository _hospedeRepo;
+        private readonly IHotelRepository _hotelRepo;
+        private readonly IRelogioHotel _relogioHotel;
 
-        public QuartoService(IQuartoRepository repo, IReservaRepository reservaRepo, IHotelContexto hotelContexto, ICategoriaQuartoRepository categoriaRepo, IHospedeRepository hospedeRepo)
+        public QuartoService(IQuartoRepository repo, IReservaRepository reservaRepo, IHotelContexto hotelContexto, ICategoriaQuartoRepository categoriaRepo, IHospedeRepository hospedeRepo, IHotelRepository hotelRepo, IRelogioHotel relogioRepo)
         {
             _repo = repo;
             _reservaRepo = reservaRepo;
             _hotelContexto = hotelContexto;
             _categoriaRepo = categoriaRepo;
             _hospedeRepo = hospedeRepo;
+            _hotelRepo = hotelRepo;
+            _relogioHotel = relogioRepo;
         }
 
         public async Task<List<QuartoDto>> ObterTodos()
@@ -247,6 +251,21 @@ namespace HotelApp.Application.Services
             if(checkout <= checkin)
             {
                 throw new ArgumentException("Data de check-in deve ser menor que data de check-out.");
+            }
+
+            var hotel = await _hotelRepo.ObterPorIdAsync(hotelId.Value)
+                ?? throw new ForbiddenException("Hotel não encontrado.");
+
+            var hojeNoHotel = _relogioHotel.ObterDataAtual(hotel.FusoHorario);
+
+            if (DateOnly.FromDateTime(checkin) < hojeNoHotel)
+            {
+                throw new ArgumentException("A data de check-in não pode estar no passado.");
+            }
+
+            if ((checkout.Date - checkin.Date).TotalDays > 30)
+            {
+                throw new ArgumentException("Reserva não pode ultrapassar 30 dias.");
             }
 
             var categoria = await _categoriaRepo.ObterPorIdAsync(categoriaQuartoId, hotelId.Value);

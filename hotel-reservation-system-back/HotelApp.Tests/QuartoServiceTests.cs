@@ -251,7 +251,9 @@ public class QuartoServiceTests
             new ReservaRepositoryFake(reservas ?? []),
             hotelContexto ?? new HotelContextoFake(HotelId),
             new CategoriaQuartoRepositoryFake(categoria),
-            new HospedeRepositoryFake(hospedes ?? []));
+            new HospedeRepositoryFake(hospedes ?? []),
+            new ReservaServiceTests.HotelRepositoryFake(categoria.HotelId),
+            new ReservaServiceTests.RelogioHotelFake(DataAtual));
 
     internal static CategoriaQuarto CriarCategoria(int hotelId = HotelId)
     {

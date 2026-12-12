@@ -271,7 +271,7 @@ public class ReservaService
 
             if (nova.ConflitaCom(reserva))
             {
-                throw new ConflictException("Quarto ja ocupado nesse período");
+                throw new QuartoIndisponivelException("Quarto já ocupado nesse período.");
             }
 
 
@@ -307,11 +307,21 @@ public class ReservaService
                     ?? throw new NotFoundException("Quarto não existe.");
 
                 var categoria = await _categoriaRepo.ObterPorIdComBloqueioAsync(quartoAtual.CategoriaQuartoId, hotelId.Value)
-                    ?? throw new NotFoundException("Categoria não existe."); 
+                    ?? throw new NotFoundException("Categoria não existe.");
+
+                if (!quarto.Ativo)
+                {
+                    throw new ArgumentException("Qaurto inativo.");
+                }
 
                 if (categoria == null)
                 {
                     throw new ArgumentException("Categoria invalida.");
+                }
+
+                if (!categoria.Ativa)
+                {
+                    throw new ArgumentException("Categoria inativa.");
                 }
 
                 if (solicitacoesHospedes.Count > categoria.LimiteComercial)
@@ -353,7 +363,7 @@ public class ReservaService
 
             if (reservaProcessada == null)
             {
-                throw new ConflictException("Conflito de reservas sobrepostas no mesmo periodo.");
+                throw new QuartoIndisponivelException("Conflito de reservas sobrepostas no mesmo período.");
             }
 
             ValidarMesmaSolicitacao(
