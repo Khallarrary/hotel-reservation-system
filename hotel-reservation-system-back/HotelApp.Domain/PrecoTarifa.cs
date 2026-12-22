@@ -25,7 +25,7 @@ namespace HotelApp.Domain
 
             if (tarifaId < 1)
             {
-                throw new ArgumentException("Deve conter um ID");
+                throw new ArgumentException("Tarifa inválida.");
             }
 
             if (categoriaQuartoId < 1)
@@ -38,10 +38,7 @@ namespace HotelApp.Domain
                 throw new ArgumentException("Deve conter pelo menos um hospede");
             }
 
-            if(valorDiaria < 1)
-            {
-                throw new ArgumentException("Valor deve ser maior que 0");
-            }
+            ValidarValor(valorDiaria);
 
             HotelId = hotelId;
             TarifaId = tarifaId;
@@ -52,12 +49,19 @@ namespace HotelApp.Domain
 
         public void AtualizarValor(decimal valorDiaria)
         {
-            if (valorDiaria < 1)
-            {
-                throw new ArgumentException("Valor deve ser maior que 0");
-            }
+            ValidarValor(valorDiaria);
 
             ValorDiaria = valorDiaria;
         }
+
+        private static void ValidarValor(decimal valorDiaria) 
+        {
+            if (valorDiaria <= 0)
+            {
+                throw new ArgumentException("Valor deve ser maior que 0");
+            
+            }
+        }
+
     }
 }
